@@ -222,6 +222,12 @@ XのメニューのバッジとタイトルのXの `(N)` から読み取って�
 設定の「プラグイン」でオン・オフと再読み込みができます。プラグインは初期状態でオフで、オンにするときに注意のポップアップを表示します。有効にしたあとでファイルが変わると、自動でオフに戻ります。詳しくは `plugins/README.md` を参照してください。
 同梱の `plugins/sns-hub` は、Bluesky・Threads・Mastodon・Misskey・Instagram などをアプリ内のタブで開けるようにします。
 
+## Discord のプレイ中表示(別プロジェクト)
+
+Discord の「プレイ中」に XBrowser を表示するアプリは、別リポジトリの **xbrowser-discord-rpc** として管理しています。
+`xbrowser-discord-rpc.exe` を XBrowser の exe と同じフォルダー(または `discord-rpc` サブフォルダー)に置くと、XBrowser の起動に合わせて自動で起動し、XBrowser を閉じると一緒に終了します。
+XBrowser 本体は、表示中のタブのタイトルをメインウィンドウのタイトルに反映します(タスクバーやAlt+Tabにも出ます)。
+
 ## 共有で本体が起動しない場合
 
 設定の「他のブラウザーからの共有」にある「XBrowserの場所」に X.exe のフルパスを指定できます(`config.json` の `exePath`)。

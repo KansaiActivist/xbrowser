@@ -62,6 +62,7 @@ type TabManager struct {
 	tabs        []*Tab
 	active      int
 	lastContent win.RECT
+	windowTitle string
 }
 
 func newTabManager(parent win.HWND) *TabManager {
@@ -95,13 +96,18 @@ func (m *TabManager) AddTab(url string, profile string) {
 	chromium := edge.NewChromium()
 	chromium.DataPath = profileDataDir(profile)
 	debugLog("プロファイル=%s dataDir=%s", profileLabel(profile), chromium.DataPath)
-	chromium.MessageCallback = func(msg string) { handleTabMessage(tab, msg) }
+	chromium.MessageCallback = func(msg string) {
+		defer guardPanic("message")
+		handleTabMessage(tab, msg)
+	}
 	chromium.NavigationCompletedCallback = func(sender *edge.ICoreWebView2, args *edge.ICoreWebView2NavigationCompletedEventArgs) {
+		defer guardPanic("navigation")
 		debugLog("NavigationCompleted url=%s", url)
 		applyZoomTo(chromium)
 	}
 	tab.chromium = chromium
 	chromium.AcceleratorKeyCallback = func(vk uint) bool {
+		defer guardPanic("accelerator")
 		if win.GetKeyState(win.VK_CONTROL) >= 0 {
 			return false
 		}
@@ -183,21 +189,35 @@ func (m *TabManager) SwitchTabProfile(idx int, profile string) {
 	if idx < 0 || idx >= len(m.tabs) {
 		return
 	}
-	url := m.tabs[idx].url
+	old := m.tabs[idx]
+	url := old.url
 	if url == "" || (!isLocalURL(url) && !isHTTPURL(url)) {
 		url = homeURL
 	}
-	m.tabs[idx].destroy()
-	m.removeAt(idx)
-
+	before := len(m.tabs)
 	m.AddTab(url, profile)
+	if len(m.tabs) != before+1 {
+		return
+	}
 	last := len(m.tabs) - 1
 	t := m.tabs[last]
+	m.tabs[last] = nil
 	m.tabs = m.tabs[:last]
-	m.tabs = append(m.tabs, nil)
-	copy(m.tabs[idx+1:], m.tabs[idx:])
 	m.tabs[idx] = t
+	old.destroy()
 	m.active = idx
+	m.Switch(idx)
+}
+
+func (m *TabManager) syncWindowTitle() {
+	title := "X"
+	if t := m.Active(); t != nil && t.kind == kindWeb && t.title != "" {
+		title = t.title
+	}
+	if title != m.windowTitle {
+		m.windowTitle = title
+		setWindowText(m.parent, title)
+	}
 }
 
 func (m *TabManager) Switch(i int) {
@@ -219,6 +239,7 @@ func (m *TabManager) Switch(i int) {
 	m.tabs[i].resume()
 	win.ShowWindow(m.tabs[i].hwnd, win.SW_SHOW)
 	m.Refresh()
+	m.syncWindowTitle()
 	if m.tabs[i].ready {
 		m.tabs[i].chromium.Focus()
 		m.tabs[i].pushState()
@@ -247,22 +268,34 @@ func (m *TabManager) removeAt(i int) {
 	m.tabs = m.tabs[:len(m.tabs)-1]
 }
 
+var reapQueue []*Tab
+
 func (t *Tab) destroy() {
 	if t.closed {
 		return
 	}
 	t.closed = true
 	t.removeHooks()
-	if t.ready && t.chromium != nil {
-		t.ready = false
-		closeController(t)
-	}
 	if t.chromium != nil {
 		t.chromium.MessageCallback = nil
 		t.chromium.NavigationCompletedCallback = nil
 		t.chromium.AcceleratorKeyCallback = nil
 	}
-	win.DestroyWindow(t.hwnd)
+	win.ShowWindow(t.hwnd, win.SW_HIDE)
+	reapQueue = append(reapQueue, t)
+	win.PostMessage(app.hwnd, wmAppAction, actReap, 0)
+}
+
+func reapTabs() {
+	queue := reapQueue
+	reapQueue = nil
+	for _, t := range queue {
+		if t.ready && t.chromium != nil {
+			t.ready = false
+			releaseWebView(t)
+		}
+		win.DestroyWindow(t.hwnd)
+	}
 }
 
 func (m *TabManager) Close(i int) {
@@ -275,6 +308,9 @@ func (m *TabManager) Close(i int) {
 	if len(m.tabs) == 0 {
 		win.DestroyWindow(m.parent)
 		return
+	}
+	if i < m.active {
+		m.active--
 	}
 	if m.active >= len(m.tabs) {
 		m.active = len(m.tabs) - 1
@@ -363,6 +399,7 @@ func handleTabMessage(tab *Tab, raw string) {
 		if tab.kind == kindWeb {
 			tab.title = truncateRunes(badgePrefix.ReplaceAllString(msg.Data, ""), 200)
 			win.InvalidateRect(app.hwnd, nil, false)
+			app.tabs.syncWindowTitle()
 		}
 	case "zoom":
 		switch msg.Data {

@@ -41,6 +41,7 @@ const (
 	actNewTab        = 6
 	actOpenTabs      = 8
 	actTranslateDone = 7
+	actReap          = 9
 )
 
 var pendingProfile string

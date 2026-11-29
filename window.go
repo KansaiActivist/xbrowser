@@ -309,7 +309,17 @@ func (c *ChromeWindow) toggleMaximize() {
 	}
 }
 
-func wndProc(hwnd win.HWND, msg uint32, wParam, lParam uintptr) uintptr {
+func wndProc(hwnd win.HWND, msg uint32, wParam, lParam uintptr) (ret uintptr) {
+	defer func() {
+		if r := recover(); r != nil {
+			logCrash("wndProc", r)
+			ret = win.DefWindowProc(hwnd, msg, wParam, lParam)
+		}
+	}()
+	return wndProcInner(hwnd, msg, wParam, lParam)
+}
+
+func wndProcInner(hwnd win.HWND, msg uint32, wParam, lParam uintptr) uintptr {
 
 	switch msg {
 	case win.WM_NCCALCSIZE:
@@ -383,6 +393,8 @@ func wndProc(hwnd win.HWND, msg uint32, wParam, lParam uintptr) uintptr {
 			openPendingTabs()
 		case actTranslateDone:
 			deliverTranslations()
+		case actReap:
+			reapTabs()
 		}
 		app.layout()
 		return 0

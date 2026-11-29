@@ -222,11 +222,13 @@ func (t *Tab) onNewWindowRequested(args uintptr) uintptr {
 	return 0
 }
 
-func closeController(t *Tab) {
-	if t.chromium == nil {
-		return
-	}
+func releaseWebView(t *Tab) {
 	if c := t.chromium.GetController(); c != nil {
-		comCall(uintptr(unsafe.Pointer(c)), slotControllerClose)
+		p := uintptr(unsafe.Pointer(c))
+		comCall(p, slotControllerClose)
+		comCall(p, 2)
+	}
+	if env := t.chromium.Environment(); env != nil {
+		comCall(uintptr(unsafe.Pointer(env)), 2)
 	}
 }

@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<link rel="icon" href="./src/favicon.ico" type="image/x-icon">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Discord連携 - xbrowser Wiki</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="layout">
+<nav id="nav"></nav>
+<main><article>
+<h1>Discord 連携</h1>
+<p class="lead">別リポジトリ(xbrowser-discord-rpc)で管理している連携アプリです。XBrowser を使っている間、Discord の「プレイ中」に表示する別アプリ(<code>discord-rpc/</code>)です。AviUtl2_Discord_RPC と同じく、アプリの状態を一定間隔で読み取って Rich Presence に反映します。</p>
+
+<h2>仕組み</h2>
+<ol>
+<li>3 秒ごとに XBrowser のメインウィンドウ(<code>XBrowserMainWindowClass</code>)を探します。</li>
+<li>見つかると、Discord のローカル IPC(<code>\\.\pipe\discord-ipc-N</code>)へ接続して Rich Presence を送ります。</li>
+<li>内容は「閲覧中」と XBrowser の起動時刻からの経過時間です。ページのタイトルは、許可したときだけ表示します。</li>
+<li>XBrowser や Discord を閉じると、表示は消えます。更新は 15 秒に 1 回までです。</li>
+</ol>
+
+<h2>準備</h2>
+<ol>
+<li><a href="https://discord.com/developers/applications">Discord Developer Portal</a> で Application を作成します(名前が「プレイ中」に表示されます)。</li>
+<li>Rich Presence の Art Assets に、画像を <code>xbrowser</code> という名前でアップロードします(任意)。</li>
+<li>Application ID を、ビルド時の <code>-X main.defaultClientID=…</code> か、<code>xbrowser-discord-rpc.ini</code> の <code>clientid</code> に設定します。</li>
+</ol>
+
+<h2>起動と終了</h2>
+<p><code>xbrowser-discord-rpc.exe</code> を XBrowser の exe と同じフォルダー(または <code>discord-rpc</code> サブフォルダー)に置くと、XBrowser の起動時に自動で起動します。XBrowser を閉じると約 6 秒後に自動で終了します。重複して起動することはありません。</p>
+
+<h2>使い方</h2>
+<p>起動すると通知領域にアイコンが出ます。右クリックで「Discord に表示する」「ページのタイトルを表示」を切り替えられ、「終了」で閉じます。初回は表示してよいかを確認します。</p>
+<pre><code>[Settings]
+rpcenable=1
+showtitle=0
+clientid=123456789012345678
+largeimage=xbrowser</code></pre>
+
+<h2>プライバシー</h2>
+<ul>
+<li>ページのタイトルは <code>showtitle=1</code> のときだけ Discord に送られます。ツイートの一部やプロフィール名が見えるので、必要なときだけオンにしてください。</li>
+<li>XBrowser 本体は、表示中のタブのタイトルをメインウィンドウのタイトルに反映します(タスクバーにも出ます)。</li>
+<li>このアプリは、Discord のローカル IPC 以外には接続しません。</li>
+</ul>
+</article></main>
+</div>
+<script src="nav.js"></script>
+</body>
+</html>
