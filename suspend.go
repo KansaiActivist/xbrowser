@@ -23,6 +23,7 @@ var suspendHandler uintptr
 func comNoopHandler() uintptr {
 	if suspendHandler == 0 {
 		o := &comObject{vtbl: comVtblInit(), fn: func(_, _ uintptr) uintptr { return 0 }}
+		o.pin.Pin(o)
 		suspendHandler = uintptr(unsafe.Pointer(o))
 		comObjects[suspendHandler] = o
 	}
@@ -56,7 +57,18 @@ func (t *Tab) resume() {
 	comCall(t.wv, slotResume)
 }
 
+func (m *TabManager) resumeAll() {
+	for _, t := range m.tabs {
+		if !t.closed {
+			t.resume()
+		}
+	}
+}
+
 func (m *TabManager) trimHidden() {
+	if !cfg.SuspendTabs {
+		return
+	}
 	now := time.Now()
 	for i, t := range m.tabs {
 		if i == m.active || !t.ready || t.closed || t.suspended {

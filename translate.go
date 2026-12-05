@@ -145,11 +145,8 @@ func startTranslate(tab *Tab, id int, text string) {
 	go func() {
 		out, src, err := fetchTranslation(text, tl)
 		res := translateResult{tab: tab, id: id, ok: err == nil, text: out, src: src, tl: tl}
-		select {
-		case translateDone <- res:
-			win.PostMessage(hwnd, wmAppAction, actTranslateDone, 0)
-		default:
-		}
+		translateDone <- res
+		win.PostMessage(hwnd, wmAppAction, actTranslateDone, 0)
 	}()
 }
 

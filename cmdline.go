@@ -61,15 +61,22 @@ func urlFromArgs(args []string) string {
 	return ""
 }
 
+var appReady bool
+
 func queueOpenTab(url, profile string) {
-	if len(pendingTabs) >= maxPendingTabs || app == nil {
+	if len(pendingTabs) >= maxPendingTabs {
 		return
 	}
 	pendingTabs = append(pendingTabs, pendingTab{url, profile})
-	win.PostMessage(app.hwnd, wmAppAction, actOpenTabs, 0)
+	if appReady {
+		win.PostMessage(app.hwnd, wmAppAction, actOpenTabs, 0)
+	}
 }
 
 func openPendingTabs() {
+	if !appReady {
+		return
+	}
 	list := pendingTabs
 	pendingTabs = nil
 	for _, p := range list {
@@ -105,8 +112,18 @@ func handleCopyData(lParam uintptr) {
 	n := int(cds.CbData / 2)
 	u := make([]uint16, n)
 	copy(u, unsafe.Slice((*uint16)(unsafe.Pointer(cds.LpData)), n))
-	if target, ok := normalizeXURL(string(u16.Decode(u))); ok && app != nil {
-		queueOpenTab(target, app.tabs.Active().profile)
+	target, ok := normalizeXURL(string(u16.Decode(u)))
+	if !ok {
+		return
+	}
+	profile := ""
+	if app != nil && app.tabs != nil {
+		if t := app.tabs.Active(); t != nil {
+			profile = t.profile
+		}
+	}
+	queueOpenTab(target, profile)
+	if app != nil && appReady {
 		bringToFront(app.hwnd)
 	}
 }

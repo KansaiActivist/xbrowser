@@ -26,6 +26,15 @@ func logCrash(where string, r any) {
 	fmt.Fprintf(f, "[%s] %s: %v\n%s\n", time.Now().Format("2006-01-02 15:04:05"), where, r, debug.Stack())
 }
 
+func initCrashOutput() {
+	_ = os.MkdirAll(appBaseDir(), 0o755)
+	f, err := os.OpenFile(filepath.Join(appBaseDir(), "crash.log"), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
+	if err != nil {
+		return
+	}
+	debug.SetCrashOutput(f, debug.CrashOptions{})
+}
+
 func guardPanic(where string) {
 	if r := recover(); r != nil {
 		logCrash(where, r)

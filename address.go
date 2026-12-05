@@ -184,7 +184,7 @@ func resolveAddress(raw string) string {
 }
 
 func submitAddress() {
-	buf := make([]uint16, 2048)
+	buf := make([]uint16, maxExternalURLLen+1)
 	n := getWindowText(addrEdit, buf)
 	target := resolveAddress(syscall.UTF16ToString(buf[:n]))
 	if target == "" {

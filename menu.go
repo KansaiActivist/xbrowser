@@ -142,6 +142,10 @@ func themeChanged() { applyTheme(true) }
 
 func showContextMenu(hwnd win.HWND, x, y int32) {
 	zone, tabIdx := app.hitTest(x, y)
+	var menuTab *Tab
+	if tabIdx >= 0 && tabIdx < len(app.tabs.tabs) {
+		menuTab = app.tabs.tabs[tabIdx]
+	}
 
 	var menus []win.HMENU
 	newMenu := func() win.HMENU {
@@ -212,8 +216,12 @@ func showContextMenu(hwnd win.HWND, x, y int32) {
 		app.tabs.AddTab(newTabURL(), app.tabs.Active().profile)
 		app.layout()
 	case cmd == idCloseTab:
-		app.tabs.Close(tabIdx)
-		app.layout()
+		if i := app.tabs.indexOf(menuTab); i >= 0 {
+			app.tabs.Close(i)
+			if len(app.tabs.tabs) > 0 {
+				app.layout()
+			}
+		}
 	case cmd == idProfileAdd:
 		if name, ok := showInputBox(hwnd, T("ib_title"), T("ib_prompt"), ""); ok {
 			name = strings.TrimSpace(name)
@@ -243,8 +251,10 @@ func showContextMenu(hwnd win.HWND, x, y int32) {
 			if p == "Default" {
 				p = ""
 			}
-			app.tabs.SwitchTabProfile(tabIdx, p)
-			app.layout()
+			if ti := app.tabs.indexOf(menuTab); ti >= 0 {
+				app.tabs.SwitchTabProfile(ti, p)
+				app.layout()
+			}
 		}
 	case cmd == idTranslate:
 		app.tabs.Active().translateSelection()

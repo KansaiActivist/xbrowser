@@ -38,6 +38,7 @@ func ensureSingleInstance(forwardURL string) bool {
 			}
 			bringToFront(existing)
 		}
+		syscall.CloseHandle(syscall.Handle(h))
 		return false
 	}
 	return true

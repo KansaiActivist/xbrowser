@@ -203,6 +203,7 @@ input[type=range] { flex:1; accent-color:var(--accent); }
     p.appendChild(divider());
     p.appendChild(title(t('notif_title')));
     var on = state.notifications !== 'off';
+    p.appendChild(toggleRow(t('susp_label'), t('susp_hint'), !!state.suspendTabs, function (v) { set('suspendTabs', v ? 'on' : 'off'); }));
     p.appendChild(toggleRow(t('notif_label'), t('notif_hint'), on, function (v) { set('notifications', v ? 'on' : 'off'); }));
     p.appendChild(divider());
     p.appendChild(title(t('share_title')));

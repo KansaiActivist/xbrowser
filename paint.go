@@ -86,6 +86,9 @@ func paintChrome(hwnd win.HWND) {
 	var client win.RECT
 	win.GetClientRect(hwnd, &client)
 	w, h := client.Right-client.Left, chromeH
+	if w <= 0 || h <= 0 {
+		return
+	}
 
 	mem := win.CreateCompatibleDC(hdc)
 	bmp := win.CreateCompatibleBitmap(hdc, w, h)

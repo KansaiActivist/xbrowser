@@ -38,6 +38,7 @@ func main() {
 		return
 	}
 
+	initCrashOutput()
 	refreshProtocolRegistration()
 	coInitialize()
 	initGdiplus()

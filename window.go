@@ -72,6 +72,8 @@ func initChromeWindow(hwnd win.HWND) {
 	app.tabs.AddTab(first, "")
 	app.layout()
 	startTrimTimer(hwnd)
+	appReady = true
+	openPendingTabs()
 }
 
 func (c *ChromeWindow) contentRect() win.RECT {
@@ -287,7 +289,9 @@ func (c *ChromeWindow) activate(zone hitZone, idx int) {
 	switch zone {
 	case zoneTabClose:
 		c.tabs.Close(idx)
-		c.layout()
+		if len(c.tabs.tabs) > 0 {
+			c.layout()
+		}
 	case zoneMinimize:
 		win.ShowWindow(c.hwnd, win.SW_MINIMIZE)
 	case zoneMaximize:
@@ -329,7 +333,7 @@ func wndProcInner(hwnd win.HWND, msg uint32, wParam, lParam uintptr) uintptr {
 		return 0
 	case win.WM_GETMINMAXINFO:
 		mmi := (*win.MINMAXINFO)(unsafe.Pointer(lParam))
-		mmi.PtMinTrackSize.X = 480
+		mmi.PtMinTrackSize.X = sc(480)
 		mmi.PtMinTrackSize.Y = 360
 
 		if mon := win.MonitorFromWindow(hwnd, win.MONITOR_DEFAULTTONEAREST); mon != 0 {
@@ -351,6 +355,12 @@ func wndProcInner(hwnd win.HWND, msg uint32, wParam, lParam uintptr) uintptr {
 		return win.DefWindowProc(hwnd, msg, wParam, ^uintptr(0))
 	case win.WM_NCPAINT:
 		return 0
+	case win.WM_SETTEXT:
+		style := win.GetWindowLong(hwnd, win.GWL_STYLE)
+		win.SetWindowLong(hwnd, win.GWL_STYLE, style&^win.WS_VISIBLE)
+		r := win.DefWindowProc(hwnd, msg, wParam, lParam)
+		win.SetWindowLong(hwnd, win.GWL_STYLE, style)
+		return r
 	case win.WM_ERASEBKGND:
 
 		var rc win.RECT
@@ -358,6 +368,11 @@ func wndProcInner(hwnd win.HWND, msg uint32, wParam, lParam uintptr) uintptr {
 		brush := createSolidBrush(palette.bar)
 		winFillRect(win.HDC(wParam), &rc, brush)
 		win.DeleteObject(win.HGDIOBJ(brush))
+		return 1
+	}
+
+	if msg == win.WM_COPYDATA {
+		handleCopyData(lParam)
 		return 1
 	}
 
@@ -575,10 +590,6 @@ func wndProcInner(hwnd win.HWND, msg uint32, wParam, lParam uintptr) uintptr {
 			drawMenuItem(dis)
 			return 1
 		}
-
-	case win.WM_COPYDATA:
-		handleCopyData(lParam)
-		return 1
 
 	case win.WM_CLOSE:
 		win.DestroyWindow(hwnd)

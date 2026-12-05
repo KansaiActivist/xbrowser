@@ -4,6 +4,7 @@ package main
 
 import (
 	"net/url"
+	"runtime"
 	"strings"
 	"syscall"
 	"time"
@@ -33,6 +34,7 @@ type comVtbl struct{ queryInterface, addRef, release, invoke uintptr }
 type comObject struct {
 	vtbl *comVtbl
 	fn   func(sender, args uintptr) uintptr
+	pin  runtime.Pinner
 }
 
 type comHook struct {
@@ -89,10 +91,12 @@ func comCall(obj uintptr, slot int, args ...uintptr) uintptr {
 
 func comAddHook(wv uintptr, addSlot, removeSlot int, fn func(sender, args uintptr) uintptr) (comHook, bool) {
 	o := &comObject{vtbl: comVtblInit(), fn: fn}
+	o.pin.Pin(o)
 	addr := uintptr(unsafe.Pointer(o))
 	comObjects[addr] = o
 	var token int64
 	if hr := comCall(wv, addSlot, addr, uintptr(unsafe.Pointer(&token))); hr != 0 {
+		o.pin.Unpin()
 		delete(comObjects, addr)
 		return comHook{}, false
 	}
@@ -104,6 +108,9 @@ func comRemoveHook(wv uintptr, h comHook) {
 		return
 	}
 	comCall(wv, h.removeSlot, uintptr(h.token))
+	if o := comObjects[h.object]; o != nil {
+		o.pin.Unpin()
+	}
 	delete(comObjects, h.object)
 }
 

@@ -108,6 +108,7 @@ func settingsState() map[string]any {
 	return map[string]any{
 		"startPage":     cfg.StartPage,
 		"notifications": cfg.Notifications,
+		"suspendTabs":   cfg.SuspendTabs,
 		"zoom":          cfg.Zoom,
 		"preset":        presetName(),
 		"presetMode":    themeMode(),
@@ -262,6 +263,14 @@ func handleSettingsSet(tab *Tab, data string) {
 	case "exePath":
 		applyExePath(tab, strings.TrimSpace(strings.Trim(strings.TrimSpace(str), "\"")))
 		return
+	case "suspendTabs":
+		if str == "on" || str == "off" {
+			cfg.SuspendTabs = str == "on"
+			saveConfig()
+			if !cfg.SuspendTabs {
+				app.tabs.resumeAll()
+			}
+		}
 	case "notifications":
 		if str == "on" || str == "off" {
 			cfg.Notifications = str

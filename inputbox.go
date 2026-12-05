@@ -107,6 +107,9 @@ func showInputBox(owner win.HWND, title, prompt, defaultText string) (string, bo
 		var msg win.MSG
 		r := win.GetMessage(&msg, 0, 0, 0)
 		if r <= 0 {
+			if r == 0 {
+				win.PostQuitMessage(int32(msg.WParam))
+			}
 			break
 		}
 

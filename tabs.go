@@ -79,6 +79,10 @@ func (m *TabManager) Active() *Tab {
 }
 
 func (m *TabManager) AddTab(url string, profile string) {
+	m.addTab(url, profile, true)
+}
+
+func (m *TabManager) addTab(url string, profile string, activate bool) {
 	hInstance := win.GetModuleHandle(nil)
 	child := win.CreateWindowEx(
 		0,
@@ -102,7 +106,7 @@ func (m *TabManager) AddTab(url string, profile string) {
 	}
 	chromium.NavigationCompletedCallback = func(sender *edge.ICoreWebView2, args *edge.ICoreWebView2NavigationCompletedEventArgs) {
 		defer guardPanic("navigation")
-		debugLog("NavigationCompleted url=%s", url)
+		debugLog("NavigationCompleted")
 		applyZoomTo(chromium)
 	}
 	tab.chromium = chromium
@@ -181,7 +185,12 @@ func (m *TabManager) AddTab(url string, profile string) {
 		chromium.Navigate(url)
 	}
 
-	m.Switch(newIndex)
+	if activate {
+		m.Switch(newIndex)
+		return
+	}
+	win.ShowWindow(tab.hwnd, win.SW_HIDE)
+	_ = chromium.Hide()
 }
 
 // WebView2は作成後にDataPathを変えられないため、閉じて同じ位置に開き直す
@@ -195,7 +204,7 @@ func (m *TabManager) SwitchTabProfile(idx int, profile string) {
 		url = homeURL
 	}
 	before := len(m.tabs)
-	m.AddTab(url, profile)
+	m.addTab(url, profile, false)
 	if len(m.tabs) != before+1 {
 		return
 	}
@@ -260,6 +269,15 @@ func (m *TabManager) Refresh() {
 		_ = t.chromium.Show()
 		_ = t.chromium.NotifyParentWindowPositionChanged()
 	}
+}
+
+func (m *TabManager) indexOf(t *Tab) int {
+	for i, x := range m.tabs {
+		if x == t {
+			return i
+		}
+	}
+	return -1
 }
 
 func (m *TabManager) removeAt(i int) {

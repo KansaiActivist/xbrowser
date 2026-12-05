@@ -22,6 +22,9 @@ var (
 )
 
 func getWindowText(hwnd win.HWND, buf []uint16) int32 {
+	if len(buf) == 0 {
+		return 0
+	}
 	r, _, _ := procGetWindowTextW.Call(uintptr(hwnd), uintptr(unsafe.Pointer(&buf[0])), uintptr(len(buf)))
 	return int32(r)
 }

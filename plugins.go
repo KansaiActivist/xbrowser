@@ -224,7 +224,7 @@ func loadPluginDir(dir string) (*Plugin, string) {
 }
 
 func loadPlugins() {
-	seen := map[string]bool{}
+	seen := map[string]int{}
 	var list []*Plugin
 	for _, root := range pluginDirs() {
 		entries, err := os.ReadDir(root)
@@ -247,10 +247,13 @@ func loadPlugins() {
 					continue
 				}
 			}
-			if seen[p.ID] {
+			if at, dup := seen[p.ID]; dup {
+				if list[at].err != "" && p.err == "" {
+					list[at] = p
+				}
 				continue
 			}
-			seen[p.ID] = true
+			seen[p.ID] = len(list)
 			list = append(list, p)
 		}
 	}

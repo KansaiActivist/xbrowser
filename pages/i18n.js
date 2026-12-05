@@ -28,6 +28,8 @@ var STR = {
   opt_simple:      ['スタートページ(簡易)', 'Start page (simple)', '起始页(简易)', '시작 페이지(간단)'],
   opt_simple_hint: ['ショートカットと検索だけのシンプルな画面を開きます。', 'A simple screen with just shortcuts and search.', '仅包含快捷方式和搜索的简洁画面。', '바로가기와 검색만 있는 간단한 화면을 엽니다.'],
   notif_title:     ['通知', 'Notifications', '通知', '알림'],
+  susp_label:      ['非表示のタブを一時停止(実験的)', 'Suspend hidden tabs (experimental)', '暂停后台标签页(实验性)', '숨겨진 탭 일시 중지(실험적)'],
+  susp_hint:       ['3分以上見ていないタブを一時停止してメモリを節約します。不安定な場合はオフにしてください。', 'Suspends tabs you have not viewed for 3+ minutes to save memory. Turn off if you see instability.', '暂停超过3分钟未查看的标签页以节省内存。如不稳定请关闭。', '3분 넘게 보지 않은 탭을 일시 중지해 메모리를 절약합니다. 불안정하면 끄세요.'],
   notif_label:     ['Xのプッシュ通知', 'X push notifications', 'X 推送通知', 'X 푸시 알림'],
   notif_hint:      ['オフにすると、Xからの通知の許可要求を常に拒否します。',
                     'When off, permission requests for notifications from X are always denied.',

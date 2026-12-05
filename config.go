@@ -32,6 +32,7 @@ type Config struct {
 	Zoom           float64           `json:"zoom"`
 	Theme          Theme             `json:"theme"`
 	Notifications  string            `json:"notifications"`
+	SuspendTabs    bool              `json:"suspendTabs"`
 	Profiles       []string          `json:"profiles"`
 	StartPage      string            `json:"startPage"`
 	Language       string            `json:"language"`
@@ -94,7 +95,9 @@ func loadConfig() {
 	}
 	if b, err := readLimited(configPath(), maxConfigBytes); err == nil {
 		var c Config
-		if json.Unmarshal(b, &c) == nil {
+		if err := json.Unmarshal(b, &c); err != nil {
+			backupBrokenConfig(b)
+		} else {
 
 			cfg.Language = "ja"
 			if isLang(c.Language) {
@@ -127,6 +130,7 @@ func loadConfig() {
 			if cfg.Theme.TabRadius < 0 || cfg.Theme.TabRadius > 24 {
 				cfg.Theme.TabRadius = 0
 			}
+			cfg.SuspendTabs = c.SuspendTabs
 			if strings.ToLower(strings.TrimSpace(c.Notifications)) == "off" {
 				cfg.Notifications = "off"
 			}
@@ -217,4 +221,12 @@ func resolveTheme() {
 	if t.TabRadius > 0 {
 		palette.radius = int32(t.TabRadius)
 	}
+}
+
+func backupBrokenConfig(b []byte) {
+	path := configPath() + ".bak"
+	if _, err := os.Stat(path); err == nil {
+		return
+	}
+	_ = os.WriteFile(path, b, 0o600)
 }
