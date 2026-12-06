@@ -155,7 +155,9 @@ func (m *TabManager) addTab(url string, profile string, activate bool) {
 	}
 
 	debugLog("Embed開始 url=%s", url)
-	if !chromium.Embed(uintptr(child)) {
+	embedded := chromium.Embed(uintptr(child))
+	m.embedding = false
+	if !embedded {
 		debugLog("Embed失敗 quit=%v", chromium.Quit)
 		win.DestroyWindow(child)
 		if chromium.Quit {
@@ -232,12 +234,17 @@ func (m *TabManager) SwitchTabProfile(idx int, profile string) {
 	}
 	last := len(m.tabs) - 1
 	t := m.tabs[last]
+	at := m.indexOf(old)
+	if at < 0 {
+		m.Switch(last)
+		return
+	}
 	m.tabs[last] = nil
 	m.tabs = m.tabs[:last]
-	m.tabs[idx] = t
+	m.tabs[at] = t
 	old.destroy()
-	m.active = idx
-	m.Switch(idx)
+	m.active = at
+	m.Switch(at)
 }
 
 func (m *TabManager) syncWindowTitle() {
@@ -491,7 +498,7 @@ func handleTabMessage(tab *Tab, raw string) {
 var badgePrefix = regexp.MustCompile(`^\(\d+\)\s*`)
 
 func (m *TabManager) MoveTab(from, to int) {
-	if from == to || from < 0 || to < 0 || from >= len(m.tabs) || to >= len(m.tabs) {
+	if m.embedding || from == to || from < 0 || to < 0 || from >= len(m.tabs) || to >= len(m.tabs) {
 		return
 	}
 	t := m.tabs[from]
