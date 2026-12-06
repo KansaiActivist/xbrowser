@@ -228,6 +228,11 @@ Discord の「プレイ中」に XBrowser を表示するアプリは、別リ�
 `xbrowser-discord-rpc.exe` を XBrowser の exe と同じフォルダー(または `discord-rpc` サブフォルダー)に置くと、XBrowser の起動に合わせて自動で起動し、XBrowser を閉じると一緒に終了します。
 XBrowser 本体は、表示中のタブのタイトルをメインウィンドウのタイトルに反映します(タスクバーやAlt+Tabにも出ます)。
 
+## 同梱ライブラリ
+
+`third_party/go-webview2` は [jchv/go-webview2](https://github.com/jchv/go-webview2) を一部変更したものです(`go.mod` の `replace` で使用)。
+`Embed` に45秒のタイムアウトを付け、初期化中に `WM_QUIT` を受け取ったときはそれを再送して終了できるようにし、環境・コントローラーの作成失敗でプロセスごと終了しないようにしています。
+
 ## 共有で本体が起動しない場合
 
 設定の「他のブラウザーからの共有」にある「XBrowserの場所」に X.exe のフルパスを指定できます(`config.json` の `exePath`)。

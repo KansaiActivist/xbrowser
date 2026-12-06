@@ -63,6 +63,7 @@ type TabManager struct {
 	active      int
 	lastContent win.RECT
 	windowTitle string
+	embedding   bool
 }
 
 func newTabManager(parent win.HWND) *TabManager {
@@ -83,6 +84,19 @@ func (m *TabManager) AddTab(url string, profile string) {
 }
 
 func (m *TabManager) addTab(url string, profile string, activate bool) {
+	if m.embedding {
+		if activate {
+			deferOpenTab(url, profile)
+		}
+		return
+	}
+	m.embedding = true
+	defer func() {
+		m.embedding = false
+		if len(pendingTabs) > 0 && appReady {
+			win.PostMessage(app.hwnd, wmAppAction, actOpenTabs, 0)
+		}
+	}()
 	hInstance := win.GetModuleHandle(nil)
 	child := win.CreateWindowEx(
 		0,
@@ -94,9 +108,6 @@ func (m *TabManager) addTab(url string, profile string, activate bool) {
 	)
 
 	tab := &Tab{hwnd: child, url: url, title: T("title_new"), profile: profile, kind: kindOfURL(url)}
-	m.tabs = append(m.tabs, tab)
-	newIndex := len(m.tabs) - 1
-
 	chromium := edge.NewChromium()
 	chromium.DataPath = profileDataDir(profile)
 	debugLog("プロファイル=%s dataDir=%s", profileLabel(profile), chromium.DataPath)
@@ -145,14 +156,22 @@ func (m *TabManager) addTab(url string, profile string, activate bool) {
 
 	debugLog("Embed開始 url=%s", url)
 	if !chromium.Embed(uintptr(child)) {
-		debugLog("Embed失敗")
-
+		debugLog("Embed失敗 quit=%v", chromium.Quit)
+		win.DestroyWindow(child)
+		if chromium.Quit {
+			return
+		}
 		win.MessageBox(m.parent,
 			mustUTF16(T("err_webview2")),
 			mustUTF16("xbrowser"), win.MB_ICONERROR)
-		os.Exit(1)
+		if len(m.tabs) == 0 {
+			os.Exit(1)
+		}
+		return
 	}
 	debugLog("Embed成功")
+	m.tabs = append(m.tabs, tab)
+	newIndex := len(m.tabs) - 1
 	tab.ready = true
 	applyZoomTo(chromium)
 
@@ -198,6 +217,9 @@ func (m *TabManager) SwitchTabProfile(idx int, profile string) {
 	if idx < 0 || idx >= len(m.tabs) {
 		return
 	}
+	if m.embedding {
+		return
+	}
 	old := m.tabs[idx]
 	url := old.url
 	if url == "" || (!isLocalURL(url) && !isHTTPURL(url)) {
@@ -230,7 +252,7 @@ func (m *TabManager) syncWindowTitle() {
 }
 
 func (m *TabManager) Switch(i int) {
-	if i < 0 || i >= len(m.tabs) {
+	if m.embedding || i < 0 || i >= len(m.tabs) {
 		return
 	}
 	for idx, t := range m.tabs {
@@ -317,6 +339,9 @@ func reapTabs() {
 }
 
 func (m *TabManager) Close(i int) {
+	if m.embedding {
+		return
+	}
 	if i < 0 || i >= len(m.tabs) {
 		return
 	}

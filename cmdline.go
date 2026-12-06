@@ -63,6 +63,12 @@ func urlFromArgs(args []string) string {
 
 var appReady bool
 
+func deferOpenTab(url, profile string) {
+	if len(pendingTabs) < maxPendingTabs {
+		pendingTabs = append(pendingTabs, pendingTab{url, profile})
+	}
+}
+
 func queueOpenTab(url, profile string) {
 	if len(pendingTabs) >= maxPendingTabs {
 		return
@@ -74,7 +80,7 @@ func queueOpenTab(url, profile string) {
 }
 
 func openPendingTabs() {
-	if !appReady {
+	if !appReady || app.tabs.embedding {
 		return
 	}
 	list := pendingTabs

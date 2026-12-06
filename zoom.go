@@ -23,6 +23,7 @@ func nearestZoomIndex(z float64) int {
 }
 
 // ICoreWebView2Controller の vtbl: 7 get_ZoomFactor, 8 put_ZoomFactor
+// runtime.asmstdcall は先頭4引数を XMM0-3 にも複製するため、float64 のビット列を整数で渡せば第2引数は XMM1 に入る
 func setControllerZoom(c *edge.ICoreWebView2Controller, z float64) {
 	if c == nil {
 		return

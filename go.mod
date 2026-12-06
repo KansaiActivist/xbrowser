@@ -10,3 +10,4 @@ require (
 )
 
 replace golang.org/x/sys => github.com/golang/sys v0.20.0
+replace github.com/jchv/go-webview2 => ./third_party/go-webview2
