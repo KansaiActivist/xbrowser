@@ -230,6 +230,9 @@ func (t *Tab) onNewWindowRequested(args uintptr) uintptr {
 }
 
 func releaseWebView(t *Tab) {
+	if wv := t.chromium.GetWebView(); wv != nil {
+		comCall(uintptr(unsafe.Pointer(wv)), 2)
+	}
 	if c := t.chromium.GetController(); c != nil {
 		p := uintptr(unsafe.Pointer(c))
 		comCall(p, slotControllerClose)

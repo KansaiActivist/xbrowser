@@ -38,6 +38,9 @@ type Chromium struct {
 	// Settings
 	DataPath string
 
+	// SharedEnv, when set, is reused instead of creating a new environment.
+	SharedEnv *ICoreWebView2Environment
+
 	// Quit is set when Embed consumed a WM_QUIT message; the message has been re-posted.
 	Quit bool
 
@@ -92,13 +95,27 @@ func (e *Chromium) Embed(hwnd uintptr) bool {
 		dataPath = filepath.Join(os.Getenv("AppData"), currentExeName)
 	}
 
-	res, err := createCoreWebView2EnvironmentWithOptions(nil, windows.StringToUTF16Ptr(dataPath), 0, e.envCompleted)
-	if err != nil {
-		log.Printf("Error calling Webview2Loader: %v", err)
-		return false
-	} else if res != 0 {
-		log.Printf("Result: %08x", res)
-		return false
+	if e.SharedEnv != nil {
+		env := e.SharedEnv
+		_, _, _ = env.vtbl.AddRef.Call(uintptr(unsafe.Pointer(env)))
+		e.environment = env
+		res, _, _ := env.vtbl.CreateCoreWebView2Controller.Call(
+			uintptr(unsafe.Pointer(env)),
+			e.hwnd,
+			uintptr(unsafe.Pointer(e.controllerCompleted)),
+		)
+		if int64(res) < 0 {
+			return false
+		}
+	} else {
+		res, err := createCoreWebView2EnvironmentWithOptions(nil, windows.StringToUTF16Ptr(dataPath), 0, e.envCompleted)
+		if err != nil {
+			log.Printf("Error calling Webview2Loader: %v", err)
+			return false
+		} else if res != 0 {
+			log.Printf("Result: %08x", res)
+			return false
+		}
 	}
 	user32 := windows.NewLazySystemDLL("user32.dll")
 	setTimer, killTimer := user32.NewProc("SetTimer"), user32.NewProc("KillTimer")
@@ -135,6 +152,18 @@ func (e *Chromium) Embed(hwnd uintptr) bool {
 	}
 	e.Init("window.external={invoke:s=>window.chrome.webview.postMessage(s)}")
 	return true
+}
+
+// ResetForRetry clears the init state so Embed can run again without SharedEnv.
+func (e *Chromium) ResetForRetry() {
+	if e.environment != nil {
+		_, _, _ = e.environment.vtbl.Release.Call(uintptr(unsafe.Pointer(e.environment)))
+		e.environment = nil
+	}
+	e.SharedEnv = nil
+	e.controller, e.webview = nil, nil
+	atomic.StoreUintptr(&e.failed, 0)
+	atomic.StoreUintptr(&e.inited, 0)
 }
 
 func (e *Chromium) Navigate(url string) {
@@ -353,6 +382,10 @@ func (e *Chromium) AcceleratorKeyPressed(sender *ICoreWebView2Controller, args *
 
 func (e *Chromium) GetSettings() (*ICoreWebViewSettings, error) {
 	return e.webview.GetSettings()
+}
+
+func (e *Chromium) GetWebView() *ICoreWebView2 {
+	return e.webview
 }
 
 func (e *Chromium) GetController() *ICoreWebView2Controller {

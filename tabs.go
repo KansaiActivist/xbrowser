@@ -44,11 +44,12 @@ type Tab struct {
 	lastTranslate time.Time
 	lastOpenTab   time.Time
 
-	closed    bool
-	suspended bool
-	hiddenAt  time.Time
-	wv        uintptr
-	hooks     []comHook
+	closed         bool
+	suspended      bool
+	suspendPending bool
+	hiddenAt       time.Time
+	wv             uintptr
+	hooks          []comHook
 }
 
 func (t *Tab) Eval(js string) {
@@ -81,6 +82,26 @@ func (m *TabManager) Active() *Tab {
 
 func (m *TabManager) AddTab(url string, profile string) {
 	m.addTab(url, profile, true)
+}
+
+var envCache = map[string]*edge.ICoreWebView2Environment{}
+
+func cacheEnv(dir string, c *edge.Chromium) {
+	if envCache[dir] != nil {
+		return
+	}
+	if env := c.Environment(); env != nil {
+		p := uintptr(unsafe.Pointer(env))
+		comCall(p, 1)
+		envCache[dir] = env
+	}
+}
+
+func dropEnvCache(dir string) {
+	if env := envCache[dir]; env != nil {
+		comCall(uintptr(unsafe.Pointer(env)), 2)
+		delete(envCache, dir)
+	}
 }
 
 func (m *TabManager) addTab(url string, profile string, activate bool) {
@@ -155,7 +176,17 @@ func (m *TabManager) addTab(url string, profile string, activate bool) {
 	}
 
 	debugLog("Embed開始 url=%s", url)
+	dataDir := chromium.DataPath
+	if env := envCache[dataDir]; env != nil {
+		chromium.SharedEnv = env
+	}
 	embedded := chromium.Embed(uintptr(child))
+	if !embedded && chromium.SharedEnv != nil && !chromium.Quit {
+		debugLog("共有Environmentでの作成に失敗したため作り直します")
+		dropEnvCache(dataDir)
+		chromium.ResetForRetry()
+		embedded = chromium.Embed(uintptr(child))
+	}
 	m.embedding = false
 	if !embedded {
 		debugLog("Embed失敗 quit=%v", chromium.Quit)
@@ -172,6 +203,7 @@ func (m *TabManager) addTab(url string, profile string, activate bool) {
 		return
 	}
 	debugLog("Embed成功")
+	cacheEnv(dataDir, chromium)
 	m.tabs = append(m.tabs, tab)
 	newIndex := len(m.tabs) - 1
 	tab.ready = true

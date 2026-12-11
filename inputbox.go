@@ -3,6 +3,7 @@
 package main
 
 import (
+	"sync"
 	"syscall"
 	"unsafe"
 
@@ -26,7 +27,13 @@ type inputBoxState struct {
 
 var ibState *inputBoxState
 
+var inputBoxOnce sync.Once
+
 func registerInputBoxClass(hInstance win.HINSTANCE) {
+	inputBoxOnce.Do(func() { registerInputBoxClassOnce(hInstance) })
+}
+
+func registerInputBoxClassOnce(hInstance win.HINSTANCE) {
 	wc := win.WNDCLASSEX{
 		CbSize:        uint32(unsafe.Sizeof(win.WNDCLASSEX{})),
 		LpfnWndProc:   syscall.NewCallback(inputBoxWndProc),

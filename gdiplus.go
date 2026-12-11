@@ -48,16 +48,29 @@ func argb(c win.COLORREF) uintptr {
 	return uintptr(0xff000000 | r<<16 | g<<8 | b)
 }
 
-func fillRoundRectAA(hdc win.HDC, r win.RECT, radius int32, col win.COLORREF) bool {
+func newGdipGraphics(hdc win.HDC) uintptr {
 	if !gdiplusReady {
-		return false
+		return 0
 	}
-	var g, brush, path uintptr
+	var g uintptr
 	if s, _, _ := pGdipCreateFromHDC.Call(uintptr(hdc), uintptr(unsafe.Pointer(&g))); s != 0 {
+		return 0
+	}
+	pGdipSetSmoothing.Call(g, 4)
+	return g
+}
+
+func freeGdipGraphics(g uintptr) {
+	if g != 0 {
+		pGdipDeleteGraphics.Call(g)
+	}
+}
+
+func fillRoundRectAA(g uintptr, r win.RECT, radius int32, col win.COLORREF) bool {
+	if g == 0 {
 		return false
 	}
-	defer pGdipDeleteGraphics.Call(g)
-	pGdipSetSmoothing.Call(g, 4)
+	var brush, path uintptr
 	if s, _, _ := pGdipCreateSolidFill.Call(argb(col), uintptr(unsafe.Pointer(&brush))); s != 0 {
 		return false
 	}

@@ -16,18 +16,43 @@ const (
 	trimTimerID    = 0x5842
 	trimTimerEvery = 60 * 1000
 	suspendAfter   = 3 * time.Minute
+
+	suspendAfterMinimized = 30 * time.Second
 )
 
-var suspendHandler uintptr
+type suspendCall struct {
+	tab *Tab
+	obj uintptr
+}
 
-func comNoopHandler() uintptr {
-	if suspendHandler == 0 {
-		o := &comObject{vtbl: comVtblInit(), fn: func(_, _ uintptr) uintptr { return 0 }}
-		o.pin.Pin(o)
-		suspendHandler = uintptr(unsafe.Pointer(o))
-		comObjects[suspendHandler] = o
+func newSuspendHandler(t *Tab) uintptr {
+	sc := &suspendCall{tab: t}
+	o := &comObject{vtbl: comVtblInit()}
+	o.fn = func(errCode, _ uintptr) uintptr {
+		defer func() {
+			o.pin.Unpin()
+			delete(comObjects, sc.obj)
+		}()
+		t.suspendPending = false
+		if t.closed || t.wv == 0 {
+			return 0
+		}
+		if int32(errCode) >= 0 {
+			if t.hiddenAt.IsZero() {
+				comCall(t.wv, slotResume)
+				return 0
+			}
+			t.suspended = true
+			debugLog("非表示タブを一時停止 title=%s", t.title)
+		} else {
+			t.hiddenAt = time.Now()
+		}
+		return 0
 	}
-	return suspendHandler
+	o.pin.Pin(o)
+	sc.obj = uintptr(unsafe.Pointer(o))
+	comObjects[sc.obj] = o
+	return sc.obj
 }
 
 func startTrimTimer(hwnd win.HWND) {
@@ -38,13 +63,22 @@ func stopTrimTimer(hwnd win.HWND) {
 	win.KillTimer(hwnd, trimTimerID)
 }
 
+func isMinimized(hwnd win.HWND) bool {
+	return win.IsIconic(hwnd)
+}
+
 func (t *Tab) suspend() {
-	if t.wv == 0 || t.suspended || t.kind != kindWeb {
+	if t.wv == 0 || t.suspended || t.suspendPending || t.kind != kindWeb {
 		return
 	}
-	if hr := comCall(t.wv, slotTrySuspend, comNoopHandler()); hr == 0 {
-		t.suspended = true
-		debugLog("非表示タブを一時停止 title=%s", t.title)
+	h := newSuspendHandler(t)
+	t.suspendPending = true
+	if hr := comCall(t.wv, slotTrySuspend, h); hr != 0 {
+		t.suspendPending = false
+		if o := comObjects[h]; o != nil {
+			o.pin.Unpin()
+		}
+		delete(comObjects, h)
 	}
 }
 
@@ -70,15 +104,22 @@ func (m *TabManager) trimHidden() {
 		return
 	}
 	now := time.Now()
+	idle := suspendAfter
+	if isMinimized(app.hwnd) {
+		idle = suspendAfterMinimized
+	}
 	for i, t := range m.tabs {
-		if i == m.active || !t.ready || t.closed || t.suspended {
+		if t.kind != kindWeb || !t.ready || t.closed || t.suspended || t.suspendPending {
+			continue
+		}
+		if i == m.active && !isMinimized(app.hwnd) {
 			continue
 		}
 		if t.hiddenAt.IsZero() {
 			t.hiddenAt = now
 			continue
 		}
-		if now.Sub(t.hiddenAt) >= suspendAfter {
+		if now.Sub(t.hiddenAt) >= idle {
 			t.suspend()
 		}
 	}

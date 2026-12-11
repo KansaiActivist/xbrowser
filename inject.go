@@ -303,7 +303,7 @@ const injectedJSTemplate = `
     if (document.title !== lastTitle) { lastTitle = document.title; post('title', lastTitle); }
     if (location.href !== lastUrl) { lastUrl = location.href; post('url', lastUrl); }
   }
-  setInterval(reportTitle, 2000);
+  setInterval(function () { if (!document.hidden) reportTitle(); }, 10000);
 
   ['pushState', 'replaceState'].forEach(function (k) {
     var orig = history[k];
@@ -328,7 +328,7 @@ const injectedJSTemplate = `
     if (total !== lastBadge) { lastBadge = total; post('badge', String(total)); }
   }
   if (IS_X) {
-    setInterval(reportBadge, 3000);
+    setInterval(function () { if (!document.hidden) reportBadge(); }, 3000);
     window.addEventListener('load', reportBadge);
   }
 
@@ -337,16 +337,43 @@ const injectedJSTemplate = `
     var c = /(?:^|; )night_mode=(\d)/.exec(document.cookie);
     post('theme_cookie', c ? c[1] : '');
   } catch (e) {}
-  var titleEl = document.querySelector('title');
-  if (titleEl) {
-    new MutationObserver(function () { reportTitle(); if (IS_X) reportBadge(); }).observe(titleEl, { childList: true });
+  var titleObs = new MutationObserver(function () { reportTitle(); if (IS_X) reportBadge(); });
+  var titleWatched = null;
+  function watchTitle() {
+    var el = document.querySelector('title');
+    if (!el || el === titleWatched) return !!el;
+    titleObs.disconnect();
+    titleObs.observe(el, { childList: true, characterData: true, subtree: true });
+    titleWatched = el;
+    return true;
+  }
+  if (!watchTitle()) {
+    var headObs = new MutationObserver(function () {
+      if (watchTitle()) { headObs.disconnect(); reportTitle(); }
+    });
+    headObs.observe(document, { childList: true, subtree: true });
   }
   window.addEventListener('popstate', reportTitle);
+  window.addEventListener('hashchange', reportTitle);
   reportTitle();
 })();
 `
 
+var (
+	injectCache    string
+	injectCacheKey string
+)
+
 func injectScript() string {
+	key := cfg.Language + "|" + strings.Join(pluginHosts, ",")
+	if injectCache != "" && injectCacheKey == key {
+		return injectCache
+	}
+	injectCache, injectCacheKey = buildInjectScript(), key
+	return injectCache
+}
+
+func buildInjectScript() string {
 	lang := "ja"
 	if isLang(cfg.Language) {
 		lang = cfg.Language

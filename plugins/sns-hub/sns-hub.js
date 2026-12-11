@@ -30,8 +30,11 @@ function isDark() {
   return (0.299 * m[1] + 0.587 * m[2] + 0.114 * m[3]) < 140;
 }
 
+var built = false;
+
 function build() {
-  if (!sites.length || document.getElementById('xbp-sns-hub')) return;
+  if (built || !sites.length || document.getElementById('xbp-sns-hub')) return;
+  built = true;
   var host = document.createElement('div');
   host.id = 'xbp-sns-hub';
   var root = host.attachShadow({ mode: 'open' });
@@ -86,11 +89,23 @@ function build() {
       : '--bg:#ffffff;--fg:#0f1419;--line:#cfd9de;--hover:#f2f5f7;--sub:#536471';
   }
   applyTheme();
-  setInterval(applyTheme, 5000);
+  var themeTimer = 0;
+  function scheduleTheme() {
+    clearTimeout(themeTimer);
+    themeTimer = setTimeout(applyTheme, 150);
+  }
+  var themeOpts = { attributes: true, attributeFilter: ['style', 'class', 'data-theme'] };
+  new MutationObserver(scheduleTheme).observe(document.documentElement, themeOpts);
+  if (document.body) new MutationObserver(scheduleTheme).observe(document.body, themeOpts);
+  if (window.matchMedia) {
+    var mq = matchMedia('(prefers-color-scheme: dark)');
+    if (mq.addEventListener) mq.addEventListener('change', scheduleTheme);
+  }
 
   btn.addEventListener('click', function (e) {
     e.stopPropagation();
     var open = !panel.classList.contains('open');
+    if (open) applyTheme();
     panel.classList.toggle('open', open);
     btn.setAttribute('aria-expanded', open ? 'true' : 'false');
   });
@@ -108,9 +123,18 @@ function build() {
   wrap.appendChild(btn);
   root.appendChild(wrap);
   document.documentElement.appendChild(host);
+  new MutationObserver(function () {
+    if (!host.isConnected) document.documentElement.appendChild(host);
+  }).observe(document.documentElement, { childList: true });
 }
 
 xb.onReady(function () {
   build();
-  setInterval(build, 3000);
+  if (!built) {
+    var tries = 0;
+    var t = setInterval(function () {
+      build();
+      if (built || ++tries > 20) clearInterval(t);
+    }, 1000);
+  }
 });

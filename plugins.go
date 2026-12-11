@@ -259,6 +259,7 @@ func loadPlugins() {
 	}
 	sort.Slice(list, func(i, j int) bool { return list[i].Name < list[j].Name })
 	plugins = list
+	pluginScriptCache, injectCache = nil, ""
 	rebuildPluginHosts()
 }
 
@@ -309,7 +310,34 @@ func pluginScript(p *Plugin, lang string) string {
 	return r.Replace(pluginWrapperHead) + "\n" + p.source + "\n" + pluginWrapperTail
 }
 
+var pluginScriptCache []string
+var pluginScriptKey string
+
+func pluginScriptsKey() string {
+	var b strings.Builder
+	b.WriteString(cfg.Language + "#" + strings.Join(pluginHosts, ","))
+	for _, p := range plugins {
+		b.WriteString("|" + p.ID)
+		if pluginActive(p) {
+			b.WriteString(":1")
+		}
+	}
+	return b.String()
+}
+
 func pluginScripts() []string {
+	key := pluginScriptsKey()
+	if pluginScriptCache != nil && pluginScriptKey == key {
+		return pluginScriptCache
+	}
+	pluginScriptCache, pluginScriptKey = buildPluginScripts(), key
+	if pluginScriptCache == nil {
+		pluginScriptCache = []string{}
+	}
+	return pluginScriptCache
+}
+
+func buildPluginScripts() []string {
 	lang := "ja"
 	if isLang(cfg.Language) {
 		lang = cfg.Language

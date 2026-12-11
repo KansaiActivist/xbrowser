@@ -362,12 +362,12 @@ func wndProcInner(hwnd win.HWND, msg uint32, wParam, lParam uintptr) uintptr {
 		win.SetWindowLong(hwnd, win.GWL_STYLE, style)
 		return r
 	case win.WM_ERASEBKGND:
-
 		var rc win.RECT
 		win.GetClientRect(hwnd, &rc)
-		brush := createSolidBrush(palette.bar)
-		winFillRect(win.HDC(wParam), &rc, brush)
-		win.DeleteObject(win.HGDIOBJ(brush))
+		rc.Top = chromeH
+		if rc.Bottom > rc.Top {
+			winFillRect(win.HDC(wParam), &rc, cachedBrush(palette.bar))
+		}
 		return 1
 	}
 
@@ -425,6 +425,9 @@ func wndProcInner(hwnd win.HWND, msg uint32, wParam, lParam uintptr) uintptr {
 	case win.WM_SIZE:
 		if wParam == sizeMinimized {
 			return 0
+		}
+		if t := app.tabs.Active(); t != nil {
+			t.resume()
 		}
 		app.layout()
 		return 0

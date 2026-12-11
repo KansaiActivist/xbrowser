@@ -30,26 +30,107 @@ func makeFont(face string, height int32, weight int32) win.HFONT {
 
 type painter struct {
 	hdc                                            win.HDC
+	g                                              uintptr
 	fText, fTextBold, fIcon, fIconS, fZoom, fBadge win.HFONT
 }
 
+type fontSet struct {
+	scale                                          int32
+	fText, fTextBold, fIcon, fIconS, fZoom, fBadge win.HFONT
+}
+
+var (
+	fonts      fontSet
+	brushCache = map[win.COLORREF]win.HBRUSH{}
+
+	bbDC  win.HDC
+	bbBmp win.HBITMAP
+	bbOld win.HGDIOBJ
+	bbW   int32
+	bbH   int32
+)
+
+const maxBrushCache = 64
+
+func cachedBrush(col win.COLORREF) win.HBRUSH {
+	if b, ok := brushCache[col]; ok {
+		return b
+	}
+	if len(brushCache) >= maxBrushCache {
+		for c, b := range brushCache {
+			win.DeleteObject(win.HGDIOBJ(b))
+			delete(brushCache, c)
+		}
+	}
+	b := createSolidBrush(col)
+	brushCache[col] = b
+	return b
+}
+
+func ensureFonts() {
+	if fonts.fText != 0 && fonts.scale == barScale {
+		return
+	}
+	for _, f := range []win.HFONT{fonts.fText, fonts.fTextBold, fonts.fIcon, fonts.fIconS, fonts.fZoom, fonts.fBadge} {
+		if f != 0 {
+			win.DeleteObject(win.HGDIOBJ(f))
+		}
+	}
+	fonts = fontSet{
+		scale:     barScale,
+		fText:     makeFont("Segoe UI", -sc(15), win.FW_NORMAL),
+		fTextBold: makeFont("Segoe UI", -sc(15), 600),
+		fIcon:     makeFont(iconFace, -sc(14), win.FW_NORMAL),
+		fIconS:    makeFont(iconFace, -sc(10), win.FW_NORMAL),
+		fZoom:     makeFont("Segoe UI", -sc(13), 600),
+		fBadge:    makeFont("Segoe UI", -sc(11), 700),
+	}
+}
+
+func ensureBackBuffer(hdc win.HDC, w, h int32) bool {
+	if bbDC != 0 && bbW == w && bbH == h {
+		return true
+	}
+	releaseBackBuffer()
+	dc := win.CreateCompatibleDC(hdc)
+	if dc == 0 {
+		return false
+	}
+	bmp := win.CreateCompatibleBitmap(hdc, w, h)
+	if bmp == 0 {
+		win.DeleteDC(dc)
+		return false
+	}
+	bbOld = win.SelectObject(dc, win.HGDIOBJ(bmp))
+	win.SetBkMode(dc, win.TRANSPARENT)
+	bbDC, bbBmp, bbW, bbH = dc, bmp, w, h
+	return true
+}
+
+func releaseBackBuffer() {
+	if bbDC == 0 {
+		return
+	}
+	win.SelectObject(bbDC, bbOld)
+	win.DeleteObject(win.HGDIOBJ(bbBmp))
+	win.DeleteDC(bbDC)
+	bbDC, bbBmp, bbOld, bbW, bbH = 0, 0, 0, 0, 0
+}
+
 func (p *painter) fill(r win.RECT, col win.COLORREF) {
-	brush := createSolidBrush(col)
-	winFillRect(p.hdc, &r, brush)
-	win.DeleteObject(win.HGDIOBJ(brush))
+	winFillRect(p.hdc, &r, cachedBrush(col))
 }
 
 func (p *painter) round(r win.RECT, radius int32, col win.COLORREF) {
-	if fillRoundRectAA(p.hdc, r, radius, col) {
+	if fillRoundRectAA(p.g, r, radius, col) {
 		return
 	}
-	brush := createSolidBrush(col)
+	brush := cachedBrush(col)
 	oldB := win.SelectObject(p.hdc, win.HGDIOBJ(brush))
 	oldP := win.SelectObject(p.hdc, win.GetStockObject(win.NULL_PEN))
 	win.RoundRect(p.hdc, r.Left, r.Top, r.Right+1, r.Bottom+1, radius*2, radius*2)
 	win.SelectObject(p.hdc, oldP)
 	win.SelectObject(p.hdc, oldB)
-	win.DeleteObject(win.HGDIOBJ(brush))
 }
 
 func (p *painter) text(r win.RECT, s string, col win.COLORREF, font win.HFONT, flags uint32) {
@@ -90,20 +171,23 @@ func paintChrome(hwnd win.HWND) {
 		return
 	}
 
-	mem := win.CreateCompatibleDC(hdc)
-	bmp := win.CreateCompatibleBitmap(hdc, w, h)
-	oldBmp := win.SelectObject(mem, win.HGDIOBJ(bmp))
-	win.SetBkMode(mem, win.TRANSPARENT)
+	if !ensureBackBuffer(hdc, w, h) {
+		return
+	}
+	ensureFonts()
+	mem := bbDC
 
 	p := &painter{
 		hdc:       mem,
-		fText:     makeFont("Segoe UI", -sc(15), win.FW_NORMAL),
-		fTextBold: makeFont("Segoe UI", -sc(15), 600),
-		fIcon:     makeFont(iconFace, -sc(14), win.FW_NORMAL),
-		fIconS:    makeFont(iconFace, -sc(10), win.FW_NORMAL),
-		fZoom:     makeFont("Segoe UI", -sc(13), 600),
-		fBadge:    makeFont("Segoe UI", -sc(11), 700),
+		g:         newGdipGraphics(mem),
+		fText:     fonts.fText,
+		fTextBold: fonts.fTextBold,
+		fIcon:     fonts.fIcon,
+		fIconS:    fonts.fIconS,
+		fZoom:     fonts.fZoom,
+		fBadge:    fonts.fBadge,
 	}
+	defer p.release()
 
 	p.fill(win.RECT{Left: 0, Top: 0, Right: w, Bottom: h}, palette.bar)
 	p.drawNav()
@@ -116,13 +200,10 @@ func paintChrome(hwnd win.HWND) {
 	p.drawWindowButtons()
 
 	win.BitBlt(hdc, 0, 0, w, h, mem, 0, 0, win.SRCCOPY)
+}
 
-	for _, f := range []win.HFONT{p.fText, p.fTextBold, p.fIcon, p.fIconS, p.fZoom, p.fBadge} {
-		win.DeleteObject(win.HGDIOBJ(f))
-	}
-	win.SelectObject(mem, oldBmp)
-	win.DeleteObject(win.HGDIOBJ(bmp))
-	win.DeleteDC(mem)
+func (p *painter) release() {
+	freeGdipGraphics(p.g)
 }
 
 func (p *painter) hoverPill(zone hitZone, r win.RECT) {
