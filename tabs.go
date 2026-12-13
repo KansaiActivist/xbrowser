@@ -181,14 +181,14 @@ func (m *TabManager) addTab(url string, profile string, activate bool) {
 		chromium.SharedEnv = env
 	}
 	embedded := chromium.Embed(uintptr(child))
-	if !embedded && chromium.SharedEnv != nil && !chromium.Quit {
+	if !embedded && chromium.SharedEnv != nil && !chromium.Quit && !chromium.TimedOut {
 		debugLog("共有Environmentでの作成に失敗したため作り直します")
 		dropEnvCache(dataDir)
 		chromium.ResetForRetry()
 		embedded = chromium.Embed(uintptr(child))
 	}
-	m.embedding = false
 	if !embedded {
+		m.embedding = false
 		debugLog("Embed失敗 quit=%v", chromium.Quit)
 		win.DestroyWindow(child)
 		if chromium.Quit {
@@ -239,7 +239,7 @@ func (m *TabManager) addTab(url string, profile string, activate bool) {
 	}
 
 	if activate {
-		m.Switch(newIndex)
+		m.switchTo(newIndex)
 		return
 	}
 	win.ShowWindow(tab.hwnd, win.SW_HIDE)
@@ -291,7 +291,14 @@ func (m *TabManager) syncWindowTitle() {
 }
 
 func (m *TabManager) Switch(i int) {
-	if m.embedding || i < 0 || i >= len(m.tabs) {
+	if m.embedding {
+		return
+	}
+	m.switchTo(i)
+}
+
+func (m *TabManager) switchTo(i int) {
+	if i < 0 || i >= len(m.tabs) {
 		return
 	}
 	for idx, t := range m.tabs {

@@ -28,7 +28,7 @@ type suspendCall struct {
 func newSuspendHandler(t *Tab) uintptr {
 	sc := &suspendCall{tab: t}
 	o := &comObject{vtbl: comVtblInit()}
-	o.fn = func(errCode, _ uintptr) uintptr {
+	o.fn = func(errCode, isSuccessful uintptr) uintptr {
 		defer func() {
 			o.pin.Unpin()
 			delete(comObjects, sc.obj)
@@ -37,7 +37,7 @@ func newSuspendHandler(t *Tab) uintptr {
 		if t.closed || t.wv == 0 {
 			return 0
 		}
-		if int32(errCode) >= 0 {
+		if int32(errCode) >= 0 && int32(isSuccessful) != 0 {
 			if t.hiddenAt.IsZero() {
 				comCall(t.wv, slotResume)
 				return 0

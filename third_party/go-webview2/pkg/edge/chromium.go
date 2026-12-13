@@ -41,6 +41,9 @@ type Chromium struct {
 	// SharedEnv, when set, is reused instead of creating a new environment.
 	SharedEnv *ICoreWebView2Environment
 
+	// TimedOut is set when Embed gave up waiting.
+	TimedOut bool
+
 	// Quit is set when Embed consumed a WM_QUIT message; the message has been re-posted.
 	Quit bool
 
@@ -104,7 +107,7 @@ func (e *Chromium) Embed(hwnd uintptr) bool {
 			e.hwnd,
 			uintptr(unsafe.Pointer(e.controllerCompleted)),
 		)
-		if int64(res) < 0 {
+		if int32(res) < 0 {
 			return false
 		}
 	} else {
@@ -128,6 +131,7 @@ func (e *Chromium) Embed(hwnd uintptr) bool {
 	for atomic.LoadUintptr(&e.inited) == 0 {
 		if time.Now().After(deadline) {
 			log.Printf("Embed timed out")
+			e.TimedOut = true
 			return false
 		}
 		r, _, _ := w32.User32GetMessageW.Call(
@@ -161,6 +165,7 @@ func (e *Chromium) ResetForRetry() {
 		e.environment = nil
 	}
 	e.SharedEnv = nil
+	e.TimedOut = false
 	e.controller, e.webview = nil, nil
 	atomic.StoreUintptr(&e.failed, 0)
 	atomic.StoreUintptr(&e.inited, 0)
@@ -222,7 +227,7 @@ func (e *Chromium) Release() uintptr {
 }
 
 func (e *Chromium) EnvironmentCompleted(res uintptr, env *ICoreWebView2Environment) uintptr {
-	if int64(res) < 0 {
+	if int32(res) < 0 {
 		log.Printf("Creating environment failed with %08x", res)
 		atomic.StoreUintptr(&e.failed, 1)
 		atomic.StoreUintptr(&e.inited, 1)
@@ -240,7 +245,7 @@ func (e *Chromium) EnvironmentCompleted(res uintptr, env *ICoreWebView2Environme
 }
 
 func (e *Chromium) CreateCoreWebView2ControllerCompleted(res uintptr, controller *ICoreWebView2Controller) uintptr {
-	if int64(res) < 0 {
+	if int32(res) < 0 {
 		log.Printf("Creating controller failed with %08x", res)
 		atomic.StoreUintptr(&e.failed, 1)
 		atomic.StoreUintptr(&e.inited, 1)
@@ -253,9 +258,6 @@ func (e *Chromium) CreateCoreWebView2ControllerCompleted(res uintptr, controller
 	_, _, _ = controller.vtbl.GetCoreWebView2.Call(
 		uintptr(unsafe.Pointer(controller)),
 		uintptr(unsafe.Pointer(&e.webview)),
-	)
-	_, _, _ = e.webview.vtbl.AddRef.Call(
-		uintptr(unsafe.Pointer(e.webview)),
 	)
 	_, _, _ = e.webview.vtbl.AddWebMessageReceived.Call(
 		uintptr(unsafe.Pointer(e.webview)),

@@ -317,7 +317,7 @@ func pluginScriptsKey() string {
 	var b strings.Builder
 	b.WriteString(cfg.Language + "#" + strings.Join(pluginHosts, ","))
 	for _, p := range plugins {
-		b.WriteString("|" + p.ID)
+		b.WriteString("|" + p.ID + "@" + p.hash)
 		if pluginActive(p) {
 			b.WriteString(":1")
 		}
