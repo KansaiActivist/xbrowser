@@ -109,6 +109,10 @@ func settingsState() map[string]any {
 		"startPage":     cfg.StartPage,
 		"notifications": cfg.Notifications,
 		"suspendTabs":   cfg.SuspendTabs,
+		"discordRpc":    cfg.DiscordRPC,
+		"discordTitle":  cfg.DiscordShowTitle,
+		"discordId":     cfg.DiscordClientID,
+		"discordHasDef": validClientID(defaultDiscordClientID),
 		"zoom":          cfg.Zoom,
 		"preset":        presetName(),
 		"presetMode":    themeMode(),
@@ -270,6 +274,24 @@ func handleSettingsSet(tab *Tab, data string) {
 			if !cfg.SuspendTabs {
 				app.tabs.resumeAll()
 			}
+		}
+	case "discordRpc":
+		if str == "on" || str == "off" {
+			cfg.DiscordRPC = str == "on"
+			saveConfig()
+			discordApply()
+		}
+	case "discordTitle":
+		if str == "on" || str == "off" {
+			cfg.DiscordShowTitle = str == "on"
+			saveConfig()
+			discordApply()
+		}
+	case "discordId":
+		if id := strings.TrimSpace(str); id == "" || validClientID(id) {
+			cfg.DiscordClientID = id
+			saveConfig()
+			discordApply()
 		}
 	case "notifications":
 		if str == "on" || str == "off" {

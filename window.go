@@ -429,6 +429,7 @@ func wndProcInner(hwnd win.HWND, msg uint32, wParam, lParam uintptr) uintptr {
 		if t := app.tabs.Active(); t != nil {
 			t.resume()
 		}
+		app.tabs.restartIdleClock()
 		app.layout()
 		return 0
 
@@ -605,6 +606,7 @@ func wndProcInner(hwnd win.HWND, msg uint32, wParam, lParam uintptr) uintptr {
 		return 0
 	case win.WM_DESTROY:
 		stopTrimTimer(hwnd)
+		discordStop()
 		win.PostQuitMessage(0)
 		return 0
 	}

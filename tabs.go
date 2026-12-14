@@ -287,6 +287,7 @@ func (m *TabManager) syncWindowTitle() {
 	if title != m.windowTitle {
 		m.windowTitle = title
 		setWindowText(m.parent, title)
+		discordSetTitle(title)
 	}
 }
 

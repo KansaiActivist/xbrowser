@@ -91,6 +91,15 @@ func (t *Tab) resume() {
 	comCall(t.wv, slotResume)
 }
 
+func (m *TabManager) restartIdleClock() {
+	now := time.Now()
+	for i, t := range m.tabs {
+		if i != m.active && !t.suspended && !t.hiddenAt.IsZero() {
+			t.hiddenAt = now
+		}
+	}
+}
+
 func (m *TabManager) resumeAll() {
 	for _, t := range m.tabs {
 		if !t.closed {

@@ -28,18 +28,21 @@ type Theme struct {
 }
 
 type Config struct {
-	Comment        string            `json:"_comment"`
-	Zoom           float64           `json:"zoom"`
-	Theme          Theme             `json:"theme"`
-	Notifications  string            `json:"notifications"`
-	SuspendTabs    bool              `json:"suspendTabs"`
-	Profiles       []string          `json:"profiles"`
-	StartPage      string            `json:"startPage"`
-	Language       string            `json:"language"`
-	StartBg        string            `json:"startBg"`
-	StartImage     string            `json:"startImage"`
-	ExePath        string            `json:"exePath"`
-	PluginsEnabled map[string]string `json:"pluginsEnabled"`
+	Comment          string            `json:"_comment"`
+	Zoom             float64           `json:"zoom"`
+	Theme            Theme             `json:"theme"`
+	Notifications    string            `json:"notifications"`
+	SuspendTabs      bool              `json:"suspendTabs"`
+	DiscordRPC       bool              `json:"discordRpc"`
+	DiscordShowTitle bool              `json:"discordShowTitle"`
+	DiscordClientID  string            `json:"discordClientId"`
+	Profiles         []string          `json:"profiles"`
+	StartPage        string            `json:"startPage"`
+	Language         string            `json:"language"`
+	StartBg          string            `json:"startBg"`
+	StartImage       string            `json:"startImage"`
+	ExePath          string            `json:"exePath"`
+	PluginsEnabled   map[string]string `json:"pluginsEnabled"`
 
 	BarScale      int               `json:"barScale"`
 	BarLayout     string            `json:"barLayout"`
@@ -131,6 +134,11 @@ func loadConfig() {
 				cfg.Theme.TabRadius = 0
 			}
 			cfg.SuspendTabs = c.SuspendTabs
+			cfg.DiscordRPC = c.DiscordRPC
+			cfg.DiscordShowTitle = c.DiscordShowTitle
+			if id := strings.TrimSpace(c.DiscordClientID); validClientID(id) {
+				cfg.DiscordClientID = id
+			}
 			if strings.ToLower(strings.TrimSpace(c.Notifications)) == "off" {
 				cfg.Notifications = "off"
 			}

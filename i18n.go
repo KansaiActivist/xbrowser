@@ -58,6 +58,7 @@ var goStrings = map[string][4]string{
 		"WebView2 런타임을 초기화하지 못했습니다.\r\nMicrosoft Edge WebView2 Runtime을 설치해 주세요.",
 	},
 
+	"discord_state":  {"閲覧中", "Browsing", "浏览中", "탐색 중"},
 	"title_new":      {"新しいタブ", "New tab", "新标签页", "새 탭"},
 	"title_settings": {"設定", "Settings", "设置", "설정"},
 	"title_start":    {"スタートページ", "Start page", "起始页", "시작 페이지"},

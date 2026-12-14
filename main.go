@@ -93,7 +93,7 @@ func main() {
 
 	initChromeWindow(hwnd)
 	app.tabs.Refresh()
-	startCompanions()
+	discordApply()
 
 	var msg win.MSG
 	for win.GetMessage(&msg, 0, 0, 0) != 0 {

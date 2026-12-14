@@ -222,11 +222,13 @@ XのメニューのバッジとタイトルのXの `(N)` から読み取って�
 設定の「プラグイン」でオン・オフと再読み込みができます。プラグインは初期状態でオフで、オンにするときに注意のポップアップを表示します。有効にしたあとでファイルが変わると、自動でオフに戻ります。詳しくは `plugins/README.md` を参照してください。
 同梱の `plugins/sns-hub` は、Bluesky・Threads・Mastodon・Misskey・Instagram などをアプリ内のタブで開けるようにします。
 
-## Discord のプレイ中表示(別プロジェクト)
+## Discord のプレイ中表示
 
-Discord の「プレイ中」に XBrowser を表示するアプリは、別リポジトリの **xbrowser-discord-rpc** として管理しています。
-`xbrowser-discord-rpc.exe` を XBrowser の exe と同じフォルダー(または `discord-rpc` サブフォルダー)に置くと、XBrowser の起動に合わせて自動で起動し、XBrowser を閉じると一緒に終了します。
-XBrowser 本体は、表示中のタブのタイトルをメインウィンドウのタイトルに反映します(タスクバーやAlt+Tabにも出ます)。
+本体に組み込まれています(別アプリは不要。Go の goroutine で動作し、Discord のローカル IPC `\\.\pipe\discord-ipc-N` にだけ接続します)。
+設定の「一般」→「Discord」で、オン/オフ・ページタイトルの表示・Application ID を設定します。初期状態はオフです。
+Application ID は [Discord Developer Portal](https://discord.com/developers/applications) で作成した Application の ID を設定するか、ビルド時に `-ldflags "-X main.defaultDiscordClientID=…"` で埋め込みます。
+Rich Presence の画像はその Application の Art Assets に、キー名 `xbrowser` で登録してください。
+ページタイトルは「ページのタイトルも表示する」をオンにしたときだけ送られます。
 
 ## 同梱ライブラリ
 
