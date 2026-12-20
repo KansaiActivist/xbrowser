@@ -253,6 +253,7 @@ func handleSettingsSet(tab *Tab, data string) {
 				}
 			}
 			invalidateBar()
+			discordApply()
 		}
 	case "startBg":
 		if str == "white" || str == "black" || (str == "image" && startImageURL() != "") {

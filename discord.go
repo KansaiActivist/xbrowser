@@ -28,6 +28,7 @@ var discord struct {
 	title     string
 	state     string
 	stop      chan struct{}
+	done      chan struct{}
 	nudge     chan struct{}
 }
 
@@ -57,9 +58,11 @@ func discordApply() {
 	running := discord.stop != nil
 	switch {
 	case want && !running:
+		prev := discord.done
 		discord.stop = make(chan struct{})
 		discord.nudge = make(chan struct{}, 1)
-		go discordWorker(discord.stop, discord.nudge)
+		discord.done = make(chan struct{})
+		go discordWorker(discord.stop, discord.nudge, prev, discord.done)
 	case !want && running:
 		close(discord.stop)
 		discord.stop, discord.nudge = nil, nil
@@ -112,8 +115,16 @@ func discordActivity() *activity {
 	return a
 }
 
-func discordWorker(stop, nudge <-chan struct{}) {
+func discordWorker(stop, nudge <-chan struct{}, prev <-chan struct{}, done chan<- struct{}) {
+	defer close(done)
 	defer guardPanic("discord")
+	if prev != nil {
+		select {
+		case <-prev:
+		case <-stop:
+			return
+		}
+	}
 	var cl *rpcClient
 	var lastKey, lastID string
 	var lastAt time.Time

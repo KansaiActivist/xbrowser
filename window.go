@@ -301,6 +301,8 @@ func (c *ChromeWindow) activate(zone hitZone, idx int) {
 	}
 }
 
+var wasMinimized bool
+
 func isMaximized(hwnd win.HWND) bool {
 	return win.IsZoomed(hwnd)
 }
@@ -424,12 +426,16 @@ func wndProcInner(hwnd win.HWND, msg uint32, wParam, lParam uintptr) uintptr {
 
 	case win.WM_SIZE:
 		if wParam == sizeMinimized {
+			wasMinimized = true
 			return 0
 		}
-		if t := app.tabs.Active(); t != nil {
-			t.resume()
+		if wasMinimized {
+			wasMinimized = false
+			if t := app.tabs.Active(); t != nil {
+				t.resume()
+			}
+			app.tabs.restartIdleClock()
 		}
-		app.tabs.restartIdleClock()
 		app.layout()
 		return 0
 
