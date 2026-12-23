@@ -47,6 +47,8 @@ type Tab struct {
 	closed         bool
 	suspended      bool
 	suspendPending bool
+	pendingURL     string
+	lastRetry      time.Time
 	hiddenAt       time.Time
 	wv             uintptr
 	hooks          []comHook
@@ -139,6 +141,13 @@ func (m *TabManager) addTab(url string, profile string, activate bool) {
 	chromium.NavigationCompletedCallback = func(sender *edge.ICoreWebView2, args *edge.ICoreWebView2NavigationCompletedEventArgs) {
 		defer guardPanic("navigation")
 		debugLog("NavigationCompleted")
+		if args != nil {
+			if args.IsSuccess() {
+				tab.pendingURL = ""
+			} else {
+				tab.onNavigationFailed(args.WebErrorStatus())
+			}
+		}
 		applyZoomTo(chromium)
 	}
 	tab.chromium = chromium
@@ -515,6 +524,8 @@ func handleTabMessage(tab *Tab, raw string) {
 	case "theme_cookie":
 		tab.syncWebTheme(msg.Data)
 
+	case "retry":
+		tab.retryOffline()
 	case "start_nav":
 		if tab.kind == kindStart && isXURL(msg.Data) {
 			tab.navigateWeb(msg.Data)

@@ -459,7 +459,11 @@ func wndProcInner(hwnd win.HWND, msg uint32, wParam, lParam uintptr) uintptr {
 		case zoneForward:
 			app.tabs.Active().Eval("history.forward()")
 		case zoneReload:
-			app.tabs.Active().Eval("location.reload()")
+			if t := app.tabs.Active(); t.kind == kindOffline {
+				t.retryOffline()
+			} else {
+				t.Eval("location.reload()")
+			}
 		case zoneNewTab:
 			app.tabs.AddTab(newTabURL(), app.tabs.Active().profile)
 			app.layout()

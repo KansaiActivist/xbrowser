@@ -1,6 +1,6 @@
 const api = globalThis.browser || globalThis.chrome;
 const target = new URLSearchParams(location.search).get('u') || '';
-const valid = /^xbrowser:\/\/share\?[\w%.~!*'();:@&=+$,\/?#\[\]-]*$/.test(target) && target.length < 8000;
+const valid = /^xbrowser:\/\/(share|open)\?[\w%.~!*'();:@&=+$,\/?#\[\]-]*$/.test(target) && target.length < 8000;
 
 const ja = (navigator.language || '').startsWith('ja');
 if (!ja) {
@@ -9,6 +9,19 @@ if (!ja) {
   document.getElementById('msg').textContent = 'If a browser dialog asks to open XBrowser, press "Open". This tab closes by itself once you come back. If nothing happens, press the button below. If it still does not open, turn on "Accept shares" in XBrowser settings and check "XBrowser location".';
   document.getElementById('open').textContent = 'Open in XBrowser';
   document.getElementById('close').textContent = 'Close';
+}
+
+const stay = document.getElementById('stay');
+if (valid && target.startsWith('xbrowser://open?')) {
+  const original = new URLSearchParams(target.slice(target.indexOf('?') + 1)).get('url') || '';
+  if (/^https:\/\/((www|mobile)\.)?(x|twitter)\.com(\/|$)/.test(original)) {
+    stay.hidden = false;
+    stay.textContent = ja ? 'ブラウザーで開く' : 'Open in browser';
+    stay.addEventListener('click', async () => {
+      await api.runtime.sendMessage({ type: 'bypass' });
+      location.replace(original);
+    });
+  }
 }
 
 let launched = false;

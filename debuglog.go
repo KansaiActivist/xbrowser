@@ -6,12 +6,16 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sync"
 	"time"
 )
 
 const maxDebugLogBytes = 1 << 20
 
-var debugLogFile *os.File
+var (
+	debugLogFile *os.File
+	debugLogMu   sync.Mutex
+)
 
 func initDebugLog(baseDir string) {
 	_ = os.MkdirAll(baseDir, 0o755)
@@ -30,5 +34,7 @@ func debugLog(format string, args ...interface{}) {
 	if debugLogFile == nil {
 		return
 	}
+	debugLogMu.Lock()
+	defer debugLogMu.Unlock()
 	fmt.Fprintf(debugLogFile, "[%s] %s\n", time.Now().Format("15:04:05.000"), fmt.Sprintf(format, args...))
 }

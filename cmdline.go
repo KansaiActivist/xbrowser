@@ -3,6 +3,7 @@
 package main
 
 import (
+	"net/url"
 	"strings"
 	u16 "unicode/utf16"
 	"unsafe"
@@ -23,7 +24,10 @@ type copyDataStruct struct {
 	LpData uintptr
 }
 
-type pendingTab struct{ url, profile string }
+type pendingTab struct {
+	url, profile string
+	reuse        bool
+}
 
 var (
 	pendingTabs []pendingTab
@@ -63,17 +67,47 @@ func urlFromArgs(args []string) string {
 
 var appReady bool
 
+func isComposeURL(raw string) bool {
+	u, err := url.Parse(raw)
+	if err != nil || !hostMatches(u.Hostname(), allowedHostSuffixes) {
+		return false
+	}
+	return u.Path == "/intent/post" || u.Path == "/intent/tweet"
+}
+
+func (m *TabManager) showInActiveTab(target string) bool {
+	t := m.Active()
+	if t == nil || !t.ready || t.closed {
+		return false
+	}
+	t.resume()
+	if t.kind != kindWeb {
+		t.navigateWeb(target)
+	} else {
+		t.url = target
+		t.chromium.Navigate(target)
+	}
+	refreshAddress(true)
+	invalidateBar()
+	t.chromium.Focus()
+	return true
+}
+
 func deferOpenTab(url, profile string) {
 	if len(pendingTabs) < maxPendingTabs {
-		pendingTabs = append(pendingTabs, pendingTab{url, profile})
+		pendingTabs = append(pendingTabs, pendingTab{url: url, profile: profile})
 	}
 }
 
 func queueOpenTab(url, profile string) {
+	queueTab(pendingTab{url: url, profile: profile})
+}
+
+func queueTab(p pendingTab) {
 	if len(pendingTabs) >= maxPendingTabs {
 		return
 	}
-	pendingTabs = append(pendingTabs, pendingTab{url, profile})
+	pendingTabs = append(pendingTabs, p)
 	if appReady {
 		win.PostMessage(app.hwnd, wmAppAction, actOpenTabs, 0)
 	}
@@ -86,8 +120,11 @@ func openPendingTabs() {
 	list := pendingTabs
 	pendingTabs = nil
 	for _, p := range list {
+		if p.reuse && app.tabs.showInActiveTab(p.url) {
+			continue
+		}
 		if len(app.tabs.tabs) >= maxOpenTabs {
-			return
+			continue
 		}
 		app.tabs.AddTab(p.url, p.profile)
 	}
@@ -128,7 +165,7 @@ func handleCopyData(lParam uintptr) {
 			profile = t.profile
 		}
 	}
-	queueOpenTab(target, profile)
+	queueTab(pendingTab{url: target, profile: profile, reuse: isComposeURL(target)})
 	if app != nil && appReady {
 		bringToFront(app.hwnd)
 	}

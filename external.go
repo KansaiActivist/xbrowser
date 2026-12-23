@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"time"
 	"unicode"
@@ -18,7 +19,10 @@ import (
 
 const maxExternalURLLen = 8192
 
-var lastExternalOpen time.Time
+var (
+	lastExternalOpen time.Time
+	lastExternalURL  string
+)
 
 func safeExternalURL(raw string) (string, bool) {
 	raw = strings.TrimSpace(raw)
@@ -43,11 +47,32 @@ func openExternal(raw string) {
 		debugLog("外部URLを拒否しました")
 		return
 	}
-	if time.Since(lastExternalOpen) < 400*time.Millisecond {
+	since := time.Since(lastExternalOpen)
+	if since < 100*time.Millisecond || (target == lastExternalURL && since < time.Second) {
 		return
 	}
-	lastExternalOpen = time.Now()
-	_ = exec.Command(system32Path("rundll32.exe"), "url.dll,FileProtocolHandler", target).Start()
+	lastExternalOpen, lastExternalURL = time.Now(), target
+	go shellOpen(target)
+}
+
+func shellOpen(target string) {
+	defer guardPanic("external")
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	if windows.CoInitializeEx(0, windows.COINIT_APARTMENTTHREADED|windows.COINIT_DISABLE_OLE1DDE) == nil {
+		defer windows.CoUninitialize()
+	}
+	verb, _ := windows.UTF16PtrFromString("open")
+	file, err := windows.UTF16PtrFromString(target)
+	if err != nil {
+		return
+	}
+	if err := windows.ShellExecute(0, verb, file, nil, nil, windows.SW_SHOWNORMAL); err != nil {
+		debugLog("ShellExecuteに失敗したためrundll32を使います err=%v", err)
+		if err := exec.Command(system32Path("rundll32.exe"), "url.dll,FileProtocolHandler", target).Start(); err != nil {
+			debugLog("外部ブラウザーを起動できません err=%v", err)
+		}
+	}
 }
 
 const maxConfigBytes = 1 << 20

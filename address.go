@@ -138,7 +138,7 @@ func refreshAddress(force bool) {
 		return
 	}
 	text := ""
-	if t := app.tabs.Active(); t.kind == kindWeb {
+	if t := app.tabs.Active(); t.kind == kindWeb || t.kind == kindOffline {
 		text = t.url
 	}
 	setWindowText(addrEdit, text)

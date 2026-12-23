@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="color-scheme" content="dark light">
+<style>
+  body { width: 260px; margin: 0; padding: 14px; font: 13px/1.6 system-ui, sans-serif; }
+  label { display: flex; gap: 8px; align-items: flex-start; font-weight: 700; cursor: pointer; }
+  p { margin: 8px 0 0; opacity: .7; }
+</style>
+</head>
+<body>
+<label><input type="checkbox" id="redirect"><span id="label">x.com を開いたら XBrowser で表示する</span></label>
+<p id="hint">ログイン連携(OAuth)などのページはブラウザーのまま開きます。</p>
+<script src="popup.js"></script>
+</body>
+</html>

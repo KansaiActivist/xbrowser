@@ -11,6 +11,8 @@
   p { color: #71767b; margin: 0 0 20px; }
   button { background: #eff3f4; color: #0f1419; border: 0; border-radius: 999px; padding: 10px 24px; font: inherit; font-weight: 700; cursor: pointer; }
   button:hover { background: #d7dbdc; }
+  p:last-child { margin: 16px 0 0; }
+  #stay { background: transparent; color: #1d9bf0; }
   #close { background: transparent; color: #71767b; margin-left: 8px; }
 </style>
 </head>
@@ -19,6 +21,7 @@
   <h1 id="title">XBrowserで開きます</h1>
   <p id="msg">ブラウザーの確認ダイアログが出たら「開く」を押してください。XBrowserを開いたあと、このタブに戻ると自動で閉じます。開かない場合は下のボタンを押してください。それでも開かない場合は、XBrowserの設定で「共有を受け付ける」をオンにし、「XBrowserの場所」を確認してください。</p>
   <button id="open">XBrowserで開く</button><button id="close">閉じる</button>
+  <p><button id="stay" hidden></button></p>
 </main>
 <script src="launch.js"></script>
 </body>

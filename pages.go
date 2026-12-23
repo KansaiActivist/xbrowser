@@ -31,6 +31,7 @@ const (
 	kindWeb      = "web"
 	kindStart    = "start"
 	kindSettings = "settings"
+	kindOffline  = "offline"
 
 	wmAppAction      = win.WM_APP + 1
 	actOpenSettings  = 1
@@ -162,11 +163,16 @@ func (t *Tab) loadLocal() {
 	b, _ := json.Marshal(t.pageState())
 
 	page := settingsHTML
-	if t.kind == kindStart {
+	switch t.kind {
+	case kindStart:
 		page = startHTML
+	case kindOffline:
+		page = offlineHTML
 	}
 	t.title = t.localTitle()
-	page = strings.Replace(page, "/*__I18N__*/", i18nJS, 1)
+	if t.kind != kindOffline {
+		page = strings.Replace(page, "/*__I18N__*/", i18nJS, 1)
+	}
 	page = strings.Replace(page, "/*__STATE__*/null", string(b), 1)
 	t.chromium.NavigateToString(page)
 }
@@ -175,18 +181,22 @@ func (t *Tab) localTitle() string {
 	if t.kind == kindStart {
 		return T("title_start")
 	}
+	if t.kind == kindOffline {
+		return T("title_offline")
+	}
 	return T("title_settings")
 }
 
 func (t *Tab) navigateWeb(u string) {
 	t.kind = kindWeb
 	t.url = u
+	t.pendingURL = u
 	t.title = "X"
 	t.chromium.Navigate(u)
 }
 
 func (t *Tab) pushState() {
-	if !t.ready || t.kind == kindWeb {
+	if !t.ready || t.kind == kindWeb || t.kind == kindOffline {
 		return
 	}
 	b, _ := json.Marshal(t.pageState())
@@ -248,6 +258,9 @@ func handleSettingsSet(tab *Tab, data string) {
 			for _, t := range app.tabs.tabs {
 				if t.kind != kindWeb {
 					t.title = t.localTitle()
+					if t.kind == kindOffline && t.ready {
+						t.loadLocal()
+					}
 				} else if t.ready {
 					t.Eval("window.__xb_lang=" + strconv.Quote(cfg.Language))
 				}

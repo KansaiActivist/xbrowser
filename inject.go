@@ -37,7 +37,10 @@ const injectedJSTemplate = `
     } catch (e) {}
   }
 
+  var IS_TOP = window === window.top;
+
   function onLinkClick(e) {
+    if (!IS_TOP) return;
     if (e.type === 'auxclick' && e.button !== 1) return;
     var el = e.target && e.target.closest ? e.target.closest('a[href]') : null;
     if (!el) return;
@@ -66,7 +69,7 @@ const injectedJSTemplate = `
   document.addEventListener('click', onLinkClick, true);
   document.addEventListener('auxclick', onLinkClick, true);
 
-  window.open = function (url) {
+  if (IS_TOP) window.open = function (url) {
     try {
       var u = new URL(url, location.href);
       if (u.protocol === 'http:' || u.protocol === 'https:') {
@@ -270,6 +273,8 @@ const injectedJSTemplate = `
   window.addEventListener('resize', closeMenu);
   window.addEventListener('scroll', closeMenu, true);
   window.addEventListener('keydown', function (e) { if (e.key === 'Escape') { closeMenu(); closePopup(); } }, true);
+
+  if (!IS_TOP) return;
 
   var lastSel = '';
   var selTimer = 0;

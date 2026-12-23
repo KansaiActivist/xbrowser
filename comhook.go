@@ -201,6 +201,9 @@ func (t *Tab) onNavigationStarting(args uintptr) uintptr {
 	uri := comArgsURI(args, slotNavArgsURI)
 	switch navDecision(uri) {
 	case navAllow:
+		if isHTTPURL(uri) {
+			t.pendingURL = uri
+		}
 		return 0
 	case navExternal:
 		openExternal(uri)

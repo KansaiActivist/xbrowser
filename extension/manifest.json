@@ -1,12 +1,17 @@
 {
   "manifest_version": 3,
   "name": "XBrowser Share",
-  "version": "1.0.0",
-  "description": "「Xで共有」「Xでポスト」を押したとき、XBrowserの投稿画面を開きます。 / Open the compose screen in XBrowser when you press Share on X.",
+  "version": "1.1.0",
+  "description": "Xの共有をXBrowserで開きます。x.comをXBrowserで開くこともできます。 / Open Share on X, and optionally x.com pages, in XBrowser.",
   "permissions": [
-    "webNavigation"
+    "webNavigation",
+    "storage"
   ],
   "background": {
     "service_worker": "background.js"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "XBrowser"
   }
 }
