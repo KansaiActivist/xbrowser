@@ -197,6 +197,7 @@ func paintChrome(hwnd win.HWND) {
 	p.drawZoom()
 	p.drawTheme()
 	p.drawSettings()
+	p.drawExtensions()
 	p.drawWindowButtons()
 
 	win.BitBlt(hdc, 0, 0, w, h, mem, 0, 0, win.SRCCOPY)

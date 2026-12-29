@@ -29,10 +29,7 @@ func newSuspendHandler(t *Tab) uintptr {
 	sc := &suspendCall{tab: t}
 	o := &comObject{vtbl: comVtblInit()}
 	o.fn = func(errCode, isSuccessful uintptr) uintptr {
-		defer func() {
-			o.pin.Unpin()
-			delete(comObjects, sc.obj)
-		}()
+		defer retireCom(sc.obj)
 		t.suspendPending = false
 		if t.closed || t.wv == 0 {
 			return 0

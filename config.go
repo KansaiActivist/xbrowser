@@ -33,6 +33,8 @@ type Config struct {
 	Theme            Theme             `json:"theme"`
 	Notifications    string            `json:"notifications"`
 	SuspendTabs      bool              `json:"suspendTabs"`
+	EnableExtensions bool              `json:"enableExtensions"`
+	Extensions       []ExtEntry        `json:"extensions"`
 	DiscordRPC       bool              `json:"discordRpc"`
 	DiscordShowTitle bool              `json:"discordShowTitle"`
 	DiscordClientID  string            `json:"discordClientId"`
@@ -135,6 +137,12 @@ func loadConfig() {
 			}
 			cfg.SuspendTabs = c.SuspendTabs
 			cfg.DiscordRPC = c.DiscordRPC
+			cfg.EnableExtensions = c.EnableExtensions
+			for _, e := range c.Extensions {
+				if len(cfg.Extensions) < maxExtensions*2 && filepath.IsAbs(e.Path) {
+					cfg.Extensions = append(cfg.Extensions, e)
+				}
+			}
 			cfg.DiscordShowTitle = c.DiscordShowTitle
 			if id := strings.TrimSpace(c.DiscordClientID); validClientID(id) {
 				cfg.DiscordClientID = id

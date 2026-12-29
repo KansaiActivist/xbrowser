@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net/url"
 	"os/exec"
+	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
@@ -43,6 +44,8 @@ const (
 	actOpenTabs      = 8
 	actTranslateDone = 7
 	actReap          = 9
+	actStoreDone     = 10
+	actExtOpen       = 11
 )
 
 var pendingProfile string
@@ -121,6 +124,9 @@ func settingsState() map[string]any {
 		"protocol":      protocolRegistered(),
 		"plugins":       pluginStates(),
 		"pluginsDir":    userPluginDir(),
+		"extEnabled":    cfg.EnableExtensions,
+		"extRestart":    cfg.EnableExtensions != extensionsActive,
+		"extensions":    extensionStates(),
 		"exePath":       cfg.ExePath,
 		"exeAuto":       detectedExe(),
 		"exeInUse":      resolveExe(),
@@ -459,6 +465,40 @@ func handleSettingsAction(tab *Tab, data string) {
 				setPluginEnabled(pl, true)
 			}
 		}
+		app.tabs.pushStateAll()
+	case "ext_enable":
+		cfg.EnableExtensions = p.Value == "on"
+		saveConfig()
+		app.tabs.pushStateAll()
+	case "ext_add":
+		path, ok := pickFile(app.hwnd, T("ext_pick_title"), "manifest.json", "manifest.json")
+		if !ok || !strings.EqualFold(filepath.Base(path), "manifest.json") {
+			return
+		}
+		addExtensionFolder(tab, filepath.Dir(path))
+		app.tabs.pushStateAll()
+	case "ext_store":
+		if cfg.EnableExtensions && extensionsActive {
+			startStoreInstall(tab, p.Value)
+		}
+		return
+	case "ext_browse":
+		if p.Value == storeEdge {
+			openExternal("https://microsoftedge.microsoft.com/addons/Microsoft-Edge-Extensions-Home")
+		} else {
+			openExternal("https://chromewebstore.google.com/")
+		}
+		return
+	case "ext_open":
+		if e := findExtension(name); e != nil && !e.Removed {
+			requestExtPage(e.ID, p.Value == "options")
+		}
+		return
+	case "ext_toggle":
+		setExtensionEnabled(name, p.Value == "on")
+		app.tabs.pushStateAll()
+	case "ext_remove":
+		removeExtension(name)
 		app.tabs.pushStateAll()
 	case "plugin_folder":
 		openPluginFolder()

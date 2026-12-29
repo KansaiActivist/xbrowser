@@ -114,7 +114,7 @@ func comRemoveHook(wv uintptr, h comHook) {
 	delete(comObjects, h.object)
 }
 
-func comReadString(p uintptr) string {
+func comReadBorrowedString(p uintptr) string {
 	if p == 0 {
 		return ""
 	}
@@ -122,9 +122,15 @@ func comReadString(p uintptr) string {
 	for n < maxExternalURLLen*2 && *(*uint16)(unsafe.Pointer(p + uintptr(n)*2)) != 0 {
 		n++
 	}
-	s := windows.UTF16ToString(unsafe.Slice((*uint16)(unsafe.Pointer(p)), n))
-	windows.CoTaskMemFree(unsafe.Pointer(p))
-	return s
+	return windows.UTF16ToString(unsafe.Slice((*uint16)(unsafe.Pointer(p)), n))
+}
+
+func comReadString(p uintptr) string {
+	if p == 0 {
+		return ""
+	}
+	defer windows.CoTaskMemFree(unsafe.Pointer(p))
+	return comReadBorrowedString(p)
 }
 
 func comArgsURI(args uintptr, slot int) string {

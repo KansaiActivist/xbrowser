@@ -44,6 +44,8 @@ func main() {
 	initGdiplus()
 	loadConfig()
 	loadPlugins()
+	extensionsActive = cfg.EnableExtensions
+	cleanManagedExtensions()
 
 	user32 := syscall.NewLazyDLL("user32.dll")
 	if p := user32.NewProc("SetProcessDPIAware"); p.Find() == nil {

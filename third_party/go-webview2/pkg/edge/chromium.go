@@ -38,6 +38,9 @@ type Chromium struct {
 	// Settings
 	DataPath string
 
+	// EnableExtensions turns on browser extension support for a new environment.
+	EnableExtensions bool
+
 	// SharedEnv, when set, is reused instead of creating a new environment.
 	SharedEnv *ICoreWebView2Environment
 
@@ -111,7 +114,11 @@ func (e *Chromium) Embed(hwnd uintptr) bool {
 			return false
 		}
 	} else {
-		res, err := createCoreWebView2EnvironmentWithOptions(nil, windows.StringToUTF16Ptr(dataPath), 0, e.envCompleted)
+		options := uintptr(0)
+		if e.EnableExtensions {
+			options = extensionOptions()
+		}
+		res, err := createCoreWebView2EnvironmentWithOptions(nil, windows.StringToUTF16Ptr(dataPath), options, e.envCompleted)
 		if err != nil {
 			log.Printf("Error calling Webview2Loader: %v", err)
 			return false
@@ -245,7 +252,7 @@ func (e *Chromium) EnvironmentCompleted(res uintptr, env *ICoreWebView2Environme
 }
 
 func (e *Chromium) CreateCoreWebView2ControllerCompleted(res uintptr, controller *ICoreWebView2Controller) uintptr {
-	if int32(res) < 0 {
+	if int32(res) < 0 || controller == nil {
 		log.Printf("Creating controller failed with %08x", res)
 		atomic.StoreUintptr(&e.failed, 1)
 		atomic.StoreUintptr(&e.inited, 1)
@@ -259,6 +266,11 @@ func (e *Chromium) CreateCoreWebView2ControllerCompleted(res uintptr, controller
 		uintptr(unsafe.Pointer(controller)),
 		uintptr(unsafe.Pointer(&e.webview)),
 	)
+	if e.webview == nil {
+		atomic.StoreUintptr(&e.failed, 1)
+		atomic.StoreUintptr(&e.inited, 1)
+		return 0
+	}
 	_, _, _ = e.webview.vtbl.AddWebMessageReceived.Call(
 		uintptr(unsafe.Pointer(e.webview)),
 		uintptr(unsafe.Pointer(e.webMessageReceived)),

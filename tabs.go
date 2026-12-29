@@ -116,8 +116,14 @@ func (m *TabManager) addTab(url string, profile string, activate bool) {
 	m.embedding = true
 	defer func() {
 		m.embedding = false
+		if len(reapQueue) > 0 || len(retiredCom) > 0 {
+			win.PostMessage(app.hwnd, wmAppAction, actReap, 0)
+		}
 		if len(pendingTabs) > 0 && appReady {
 			win.PostMessage(app.hwnd, wmAppAction, actOpenTabs, 0)
+		}
+		if len(extQueue) > 0 {
+			win.PostMessage(app.hwnd, wmAppAction, actExtOpen, 0)
 		}
 	}()
 	hInstance := win.GetModuleHandle(nil)
@@ -133,6 +139,7 @@ func (m *TabManager) addTab(url string, profile string, activate bool) {
 	tab := &Tab{hwnd: child, url: url, title: T("title_new"), profile: profile, kind: kindOfURL(url)}
 	chromium := edge.NewChromium()
 	chromium.DataPath = profileDataDir(profile)
+	chromium.EnableExtensions = extensionsActive
 	debugLog("プロファイル=%s dataDir=%s", profileLabel(profile), chromium.DataPath)
 	chromium.MessageCallback = func(msg string) {
 		defer guardPanic("message")
@@ -233,6 +240,7 @@ func (m *TabManager) addTab(url string, profile string, activate bool) {
 
 	applyNotificationSetting(chromium)
 	tab.installHooks()
+	syncExtensions(tab)
 
 	chromium.Init(injectScript())
 	for _, s := range pluginScripts() {
@@ -382,7 +390,24 @@ func (t *Tab) destroy() {
 	win.PostMessage(app.hwnd, wmAppAction, actReap, 0)
 }
 
+var retiredCom []uintptr
+
+func retireCom(addr uintptr) {
+	retiredCom = append(retiredCom, addr)
+	win.PostMessage(app.hwnd, wmAppAction, actReap, 0)
+}
+
 func reapTabs() {
+	if app != nil && app.tabs != nil && app.tabs.embedding {
+		return
+	}
+	for _, addr := range retiredCom {
+		if o := comObjects[addr]; o != nil {
+			o.pin.Unpin()
+			delete(comObjects, addr)
+		}
+	}
+	retiredCom = nil
 	queue := reapQueue
 	reapQueue = nil
 	for _, t := range queue {
@@ -497,7 +522,7 @@ func handleTabMessage(tab *Tab, raw string) {
 	case "title":
 		if tab.kind == kindWeb {
 			tab.title = truncateRunes(badgePrefix.ReplaceAllString(msg.Data, ""), 200)
-			win.InvalidateRect(app.hwnd, nil, false)
+			invalidateBar()
 			app.tabs.syncWindowTitle()
 		}
 	case "zoom":
@@ -529,7 +554,7 @@ func handleTabMessage(tab *Tab, raw string) {
 	case "start_nav":
 		if tab.kind == kindStart && isXURL(msg.Data) {
 			tab.navigateWeb(msg.Data)
-			win.InvalidateRect(app.hwnd, nil, false)
+			invalidateBar()
 		}
 	case "open_settings":
 		if tab.kind == kindStart {

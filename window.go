@@ -41,6 +41,7 @@ const (
 	zoneSettings
 	zoneTheme
 	zoneAddress
+	zoneExt
 )
 
 type ChromeWindow struct {
@@ -64,6 +65,7 @@ func initChromeWindow(hwnd win.HWND) {
 	createAddressBar(hwnd)
 	app.tabs = newTabManager(hwnd)
 
+	refreshExtensionUI()
 	app.layout()
 	first := newTabURL()
 	if startupURL != "" {
@@ -203,7 +205,7 @@ func (c *ChromeWindow) settingsRect() win.RECT {
 
 func (c *ChromeWindow) addressRect() win.RECT {
 	left := 6 + navBtnW*3 + sc(4)
-	right := c.zoomRect(zoneZoomOut).Left - sc(8)
+	right := c.extAreaLeft() - sc(8)
 	if right < left+sc(120) {
 		right = left + sc(120)
 	}
@@ -261,6 +263,11 @@ func (c *ChromeWindow) hitTest(x, y int32) (hitZone, int) {
 	}
 	if ptInRect(c.themeRect(), x, y) {
 		return zoneTheme, -1
+	}
+	for i := 0; i < c.extSlots(); i++ {
+		if ptInRect(c.extRect(i), x, y) {
+			return zoneExt, i
+		}
 	}
 	if ptInRect(c.addressRect(), x, y) {
 		return zoneAddress, -1
@@ -410,6 +417,10 @@ func wndProcInner(hwnd win.HWND, msg uint32, wParam, lParam uintptr) uintptr {
 			openPendingTabs()
 		case actTranslateDone:
 			deliverTranslations()
+		case actExtOpen:
+			openQueuedExtPages()
+		case actStoreDone:
+			deliverStoreResult()
 		case actReap:
 			reapTabs()
 		}
@@ -420,6 +431,10 @@ func wndProcInner(hwnd win.HWND, msg uint32, wParam, lParam uintptr) uintptr {
 		x := int32(int16(lParam & 0xffff))
 		y := int32(int16((lParam >> 16) & 0xffff))
 		if y < chromeH {
+			if zone, idx := app.hitTest(x, y); zone == zoneExt {
+				showExtensionMenu(idx)
+				return 0
+			}
 			showContextMenu(hwnd, x, y)
 		}
 		return 0
@@ -467,6 +482,8 @@ func wndProcInner(hwnd win.HWND, msg uint32, wParam, lParam uintptr) uintptr {
 		case zoneNewTab:
 			app.tabs.AddTab(newTabURL(), app.tabs.Active().profile)
 			app.layout()
+		case zoneExt:
+			clickExtension(idx)
 		case zoneSettings:
 			app.tabs.OpenSettings()
 			app.layout()
@@ -574,7 +591,7 @@ func wndProcInner(hwnd win.HWND, msg uint32, wParam, lParam uintptr) uintptr {
 		if zone != app.hovered || idx != app.hoverTab {
 			app.hovered = zone
 			app.hoverTab = idx
-			win.InvalidateRect(hwnd, nil, false)
+			invalidateBar()
 		}
 		if !app.tracking {
 			app.tracking = true

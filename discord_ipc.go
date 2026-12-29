@@ -169,8 +169,20 @@ func (c *rpcClient) close() {
 
 func clip(s string) string {
 	r := []rune(s)
-	if len(r) > maxFieldLen {
-		r = append(r[:maxFieldLen-1], '…')
+	n := 0
+	for i, ch := range r {
+		w := 1
+		if ch > 0xFFFF {
+			w = 2
+		}
+		if n+w > maxFieldLen-1 {
+			if n+w == maxFieldLen && i == len(r)-1 {
+				return s
+			}
+			// Drop back if needed so the trailing ellipsis fits within maxFieldLen UTF-16 code units.
+			return string(r[:i]) + "…"
+		}
+		n += w
 	}
-	return string(r)
+	return s
 }

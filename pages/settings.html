@@ -400,6 +400,41 @@ input[type=range] { flex:1; accent-color:var(--accent); }
     ]));
     p.appendChild(lead(t('plug_dir') + (state.pluginsDir || '')));
     p.appendChild(lead(t('plug_warn')));
+    buildExtensions(p);
+  }
+
+  function buildExtensions(p) {
+    p.appendChild(divider());
+    p.appendChild(title(t('ext_title')));
+    p.appendChild(lead(t('ext_lead')));
+    p.appendChild(toggleRow(t('ext_use'), t('ext_use_hint'), !!state.extEnabled, function (v) { act('ext_enable', '', v ? 'on' : 'off'); }));
+    if (state.extRestart) p.appendChild(lead(t('ext_restart')));
+    if (!state.extEnabled) return;
+    (state.extensions || []).forEach(function (x) {
+      var hint = x.path;
+      if (x.missing) hint += '\n' + t('ext_missing');
+      if (x.changed) hint += '\n' + t('ext_changed');
+      if (x.failed) hint += '\n' + t('ext_failed');
+      var on = x.enabled && !x.missing && !x.changed;
+      p.appendChild(toggleRow(x.name, hint, on, function (v) { act('ext_toggle', x.path, v ? 'on' : 'off'); }));
+      var buttons = [];
+      if (x.hasPopup) buttons.push(button(t('ext_popup'), '', function () { act('ext_open', x.path, 'popup'); }));
+      if (x.hasOptions) buttons.push(button(t('ext_options'), '', function () { act('ext_open', x.path, 'options'); }));
+      buttons.push(button(t('ext_remove') + ': ' + x.name, '', function () { act('ext_remove', x.path); }));
+      p.appendChild(h('div', { class: 'row' }, buttons));
+    });
+    if (!state.extRestart) {
+      p.appendChild(lead(t('store_lead')));
+      var sid = h('input', { class: 'field', type: 'text', maxlength: '500', placeholder: t('store_hint') });
+      var go = function () { if (sid.value.trim()) act('ext_store', '', sid.value.trim()); };
+      sid.addEventListener('keydown', function (e) { if (e.key === 'Enter') go(); });
+      p.appendChild(h('div', { class: 'row' }, [sid, button(t('store_add'), '', go)]));
+      p.appendChild(h('div', { class: 'row' }, [
+        button(t('store_chrome'), '', function () { act('ext_browse', '', 'chrome'); }),
+        button(t('store_edge'), '', function () { act('ext_browse', '', 'edge'); })
+      ]));
+    }
+    p.appendChild(h('div', { class: 'row' }, [button(t('ext_add'), '', function () { act('ext_add'); })]));
   }
 
   function buildAbout(p) {
