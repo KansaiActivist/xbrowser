@@ -45,6 +45,9 @@ func updateAddrFont() {
 func addrProc(hwnd win.HWND, msg uint32, wParam, lParam uintptr) uintptr {
 	switch msg {
 	case win.WM_KEYDOWN:
+		if handleShortcut(uint(wParam)) {
+			return 0
+		}
 		switch wParam {
 		case uintptr(win.VK_RETURN):
 			submitAddress()
@@ -53,11 +56,6 @@ func addrProc(hwnd win.HWND, msg uint32, wParam, lParam uintptr) uintptr {
 			refreshAddress(true)
 			focusActiveTab()
 			return 0
-		case 'N':
-			if win.GetKeyState(win.VK_CONTROL) < 0 {
-				win.PostMessage(app.hwnd, wmAppAction, actNewTab, 0)
-				return 0
-			}
 		case 'A':
 			if win.GetKeyState(win.VK_CONTROL) < 0 {
 				win.SendMessage(hwnd, win.EM_SETSEL, 0, ^uintptr(0))
@@ -65,7 +63,7 @@ func addrProc(hwnd win.HWND, msg uint32, wParam, lParam uintptr) uintptr {
 			}
 		}
 	case win.WM_CHAR:
-		if wParam == 13 || wParam == 27 || wParam == 1 || wParam == 14 {
+		if wParam == 13 || wParam == 27 || wParam == 1 || wParam == 9 || wParam == 12 || wParam == 14 || wParam == 18 || wParam == 20 || wParam == 23 {
 			return 0
 		}
 	case win.WM_LBUTTONDOWN:

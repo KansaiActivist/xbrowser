@@ -46,6 +46,7 @@ type ExtEntry struct {
 	Hash    string `json:"hash"`
 	Enabled bool   `json:"enabled"`
 	Removed bool   `json:"removed,omitempty"`
+	Hidden  bool   `json:"hidden,omitempty"`
 	failed  bool
 }
 
@@ -162,7 +163,7 @@ func addExtensionFolder(tab *Tab, dir string) {
 	}
 	e := ExtEntry{Path: dir, Name: m.Name, Hash: hash, Enabled: true}
 	if old := findExtension(dir); old != nil {
-		e.ID = old.ID
+		e.ID, e.Hidden = old.ID, old.Hidden
 		*old = e
 	} else {
 		cfg.Extensions = append(cfg.Extensions, e)
@@ -184,6 +185,16 @@ func setExtensionEnabled(path string, on bool) {
 	e.Enabled, e.failed = on, false
 	saveConfig()
 	syncAllExtensions()
+}
+
+func setExtensionHidden(path string, hidden bool) {
+	e := findExtension(path)
+	if e == nil || e.Removed {
+		return
+	}
+	e.Hidden = hidden
+	saveConfig()
+	refreshExtensionUI()
 }
 
 func removeExtension(path string) {
@@ -218,7 +229,7 @@ func extensionStates() []map[string]any {
 		}
 		list = append(list, map[string]any{
 			"hasPopup": popup != "", "hasOptions": options != "",
-			"path": e.Path, "name": e.Name, "enabled": e.Enabled,
+			"path": e.Path, "name": e.Name, "enabled": e.Enabled, "hidden": e.Hidden,
 			"missing": !ok, "changed": ok && hash != e.Hash, "failed": e.failed,
 		})
 	}

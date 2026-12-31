@@ -19,6 +19,7 @@ var (
 	procMonitorFromPoint = user32b.NewProc("MonitorFromPoint")
 	procGetWindowTextW   = user32b.NewProc("GetWindowTextW")
 	procSetWindowTextW   = user32b.NewProc("SetWindowTextW")
+	pExcludeClipRect     = gdi32.NewProc("ExcludeClipRect")
 )
 
 func getWindowText(hwnd win.HWND, buf []uint16) int32 {

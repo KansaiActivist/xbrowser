@@ -57,6 +57,7 @@ func main() {
 
 	wc := win.WNDCLASSEX{
 		CbSize:        uint32(unsafe.Sizeof(win.WNDCLASSEX{})),
+		Style:         win.CS_DBLCLKS,
 		LpfnWndProc:   syscall.NewCallback(wndProc),
 		HInstance:     hInstance,
 		HIcon:         appIconLarge,

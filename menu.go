@@ -16,17 +16,32 @@ var (
 
 type menuItem struct {
 	text    string
+	hint    string
 	icon    string
 	sep     bool
 	popup   bool
 	checked bool
 	dot     win.COLORREF
 	hasDot  bool
+	header  bool
+	toggle  bool
+	hicon   win.HICON
 }
 
 func appendItem(m win.HMENU, flags uint32, id uintptr, it *menuItem) {
 	menuItems = append(menuItems, it)
 	pAppendMenuW.Call(uintptr(m), uintptr(flags|win.MF_OWNERDRAW), id, uintptr(len(menuItems)))
+}
+
+func appendHeader(m win.HMENU, text string) {
+	appendItem(m, win.MF_DISABLED, 0, &menuItem{text: truncateMenuText(text), header: true})
+}
+
+func truncateMenuText(s string) string {
+	if r := []rune(s); len(r) > 36 {
+		return string(r[:35]) + "…"
+	}
+	return s
 }
 
 func appendSeparator(m win.HMENU) {
@@ -44,9 +59,9 @@ type menuColors struct{ bg, text, sub, hover, sep win.COLORREF }
 
 func currentMenuColors() menuColors {
 	if effectivePreset() == "light" {
-		return menuColors{rgb(0xFF, 0xFF, 0xFF), rgb(0x0F, 0x14, 0x19), rgb(0x53, 0x64, 0x71), rgb(0xF7, 0xF9, 0xF9), rgb(0xEF, 0xF3, 0xF4)}
+		return menuColors{rgb(0xFF, 0xFF, 0xFF), rgb(0x0F, 0x14, 0x19), rgb(0x53, 0x64, 0x71), rgb(0x0B, 0x6E, 0xB8), rgb(0xCF, 0xD9, 0xDE)}
 	}
-	return menuColors{rgb(0x00, 0x00, 0x00), rgb(0xE7, 0xE9, 0xEA), rgb(0x71, 0x76, 0x7B), rgb(0x16, 0x18, 0x1C), rgb(0x2F, 0x33, 0x36)}
+	return menuColors{rgb(0x1C, 0x21, 0x26), rgb(0xF7, 0xF9, 0xF9), rgb(0x8B, 0x98, 0xA5), rgb(0x0F, 0x78, 0xC4), rgb(0x3A, 0x42, 0x49)}
 }
 
 func menuFont() win.HFONT { return makeFont("Segoe UI", -sc(15), 600) }
@@ -63,7 +78,7 @@ func measureMenuItem(hwnd win.HWND, mis *win.MEASUREITEMSTRUCT) {
 		return
 	}
 	if it.sep {
-		mis.ItemWidth, mis.ItemHeight = 1, uint32(sc(9))
+		mis.ItemWidth, mis.ItemHeight = 1, uint32(sc(11))
 		return
 	}
 	hdc := win.GetDC(hwnd)
@@ -76,10 +91,23 @@ func measureMenuItem(hwnd win.HWND, mis *win.MEASUREITEMSTRUCT) {
 	win.DeleteObject(win.HGDIOBJ(font))
 	win.ReleaseDC(hwnd, hdc)
 	w := size.CX + sc(16) + sc(36) + sc(40)
-	if w < sc(220) {
-		w = sc(220)
+	if it.hint != "" {
+		w += sc(80)
 	}
-	mis.ItemWidth, mis.ItemHeight = uint32(w), uint32(sc(40))
+	if it.toggle {
+		w += sc(48)
+	}
+	if w < sc(240) {
+		w = sc(240)
+	}
+	if w > sc(400) {
+		w = sc(400)
+	}
+	h := sc(44)
+	if it.header {
+		h = sc(30)
+	}
+	mis.ItemWidth, mis.ItemHeight = uint32(w), uint32(h)
 }
 
 func drawMenuItem(dis *win.DRAWITEMSTRUCT) {
@@ -90,11 +118,18 @@ func drawMenuItem(dis *win.DRAWITEMSTRUCT) {
 	col := currentMenuColors()
 	p := &painter{
 		hdc:   dis.HDC,
+		g:     newGdipGraphics(dis.HDC),
 		fText: menuFont(),
 		fIcon: makeFont(iconFace, -sc(16), win.FW_NORMAL),
+		fZoom: makeFont("Segoe UI", -sc(12), 700),
 	}
-	defer win.DeleteObject(win.HGDIOBJ(p.fText))
-	defer win.DeleteObject(win.HGDIOBJ(p.fIcon))
+	p.fIconS = p.fIcon
+	defer func() {
+		p.release()
+		win.DeleteObject(win.HGDIOBJ(p.fText))
+		win.DeleteObject(win.HGDIOBJ(p.fIcon))
+		win.DeleteObject(win.HGDIOBJ(p.fZoom))
+	}()
 	win.SetBkMode(dis.HDC, win.TRANSPARENT)
 	r := dis.RcItem
 	p.fill(r, col.bg)
@@ -103,24 +138,68 @@ func drawMenuItem(dis *win.DRAWITEMSTRUCT) {
 		p.fill(line, col.sep)
 		return
 	}
-	if dis.ItemState&win.ODS_SELECTED != 0 {
-		p.round(inset(r, sc(5), sc(2)), sc(8), col.hover)
+	if it.header {
+		p.text(win.RECT{Left: r.Left + sc(16), Top: r.Top, Right: r.Right - sc(16), Bottom: r.Bottom}, it.text, col.sub, p.fZoom, win.DT_LEFT|win.DT_END_ELLIPSIS|win.DT_NOPREFIX)
+		return
 	}
-	iconBox := win.RECT{Left: r.Left + sc(14), Top: r.Top, Right: r.Left + sc(14) + sc(24), Bottom: r.Bottom}
+	text, sub, accent := col.text, col.sub, rgb(0x1D, 0x9B, 0xF0)
+	selected := dis.ItemState&win.ODS_SELECTED != 0
+	if selected {
+		text, sub = rgb(0xFF, 0xFF, 0xFF), rgb(0xFF, 0xFF, 0xFF)
+		accent = text
+		p.round(inset(r, sc(6), sc(2)), sc(8), col.hover)
+	}
+	iconBox := win.RECT{Left: r.Left + sc(16), Top: r.Top, Right: r.Left + sc(16) + sc(24), Bottom: r.Bottom}
+	mid := r.Top + (r.Bottom-r.Top)/2
 	switch {
-	case it.checked:
-		p.icon(iconBox, "\uE73E", col.text, false)
+	case it.hicon != 0:
+		size := sc(20)
+		win.DrawIconEx(dis.HDC, iconBox.Left+sc(2), mid-size/2, it.hicon, size, size, 0, 0, win.DI_NORMAL)
 	case it.hasDot:
-		d := sc(10)
-		top := r.Top + (r.Bottom-r.Top-d)/2
-		p.round(win.RECT{Left: iconBox.Left + sc(7), Top: top, Right: iconBox.Left + sc(7) + d, Bottom: top + d}, d/2, it.dot)
+		d := sc(12)
+		left, top := iconBox.Left+sc(6), mid-d/2
+		if selected {
+			p.round(win.RECT{Left: left - sc(2), Top: top - sc(2), Right: left + d + sc(2), Bottom: top + d + sc(2)}, d/2+sc(2), text)
+		}
+		p.round(win.RECT{Left: left, Top: top, Right: left + d, Bottom: top + d}, d/2, it.dot)
+	case it.checked:
+		p.icon(iconBox, "\uE73E", accent, false)
 	case it.icon != "":
-		p.icon(iconBox, it.icon, col.text, false)
+		p.icon(iconBox, it.icon, text, false)
 	}
-	textR := win.RECT{Left: iconBox.Right + sc(10), Top: r.Top, Right: r.Right - sc(36), Bottom: r.Bottom}
-	p.text(textR, it.text, col.text, p.fText, win.DT_LEFT|win.DT_END_ELLIPSIS)
+	right := r.Right - sc(18)
+	switch {
+	case it.popup:
+		p.icon(win.RECT{Left: right - sc(20), Top: r.Top, Right: right, Bottom: r.Bottom}, "\uE76C", sub, false)
+		right -= sc(28)
+	case it.toggle:
+		track := win.RECT{Left: right - sc(36), Top: mid - sc(10), Right: right, Bottom: mid + sc(10)}
+		trackColor, knob := col.sep, col.text
+		if it.checked {
+			trackColor, knob = rgb(0x1D, 0x9B, 0xF0), rgb(0xFF, 0xFF, 0xFF)
+		}
+		if selected {
+			p.round(win.RECT{Left: track.Left - 1, Top: track.Top - 1, Right: track.Right + 1, Bottom: track.Bottom + 1}, sc(11), text)
+		}
+		p.round(track, sc(10), trackColor)
+		left := track.Left + sc(3)
+		if it.checked {
+			left = track.Right - sc(17)
+		}
+		p.round(win.RECT{Left: left, Top: track.Top + sc(3), Right: left + sc(14), Bottom: track.Bottom - sc(3)}, sc(7), knob)
+		right = track.Left - sc(8)
+	case it.checked && it.hasDot:
+		p.icon(win.RECT{Left: right - sc(20), Top: r.Top, Right: right, Bottom: r.Bottom}, "\uE73E", accent, false)
+		right -= sc(28)
+	}
+	if it.hint != "" {
+		p.text(win.RECT{Left: iconBox.Right, Top: r.Top, Right: right, Bottom: r.Bottom}, it.hint, sub, p.fText, win.DT_RIGHT)
+		right -= sc(72)
+	}
+	textR := win.RECT{Left: iconBox.Right + sc(12), Top: r.Top, Right: right, Bottom: r.Bottom}
+	p.text(textR, it.text, text, p.fText, win.DT_LEFT|win.DT_END_ELLIPSIS|win.DT_NOPREFIX)
 	if it.popup {
-		p.icon(win.RECT{Left: r.Right - sc(34), Top: r.Top, Right: r.Right - sc(10), Bottom: r.Bottom}, "\uE76C", col.sub, true)
+		pExcludeClipRect.Call(uintptr(dis.HDC), uintptr(r.Left), uintptr(r.Top), uintptr(r.Right), uintptr(r.Bottom))
 	}
 }
 
@@ -164,7 +243,11 @@ func showContextMenu(hwnd win.HWND, x, y int32) {
 		menuItems = nil
 	}()
 
-	appendItem(menu, win.MF_STRING, idNewTab, &menuItem{text: T("menu_new_tab"), icon: "\uE710"})
+	onTab := zone == zoneTab || zone == zoneTabClose
+	if onTab {
+		appendHeader(menu, menuTab.title)
+	}
+	appendItem(menu, win.MF_STRING, idNewTab, &menuItem{text: T("menu_new_tab"), hint: "Ctrl+T", icon: "\uE710"})
 
 	profiles := allProfiles()
 	newTabProfiles := newMenu()
@@ -177,8 +260,8 @@ func showContextMenu(hwnd win.HWND, x, y int32) {
 	appendItem(newTabProfiles, win.MF_STRING, idProfileAdd, &menuItem{text: T("menu_profile_add"), icon: "\uE710"})
 	appendItem(menu, win.MF_POPUP, uintptr(newTabProfiles), &menuItem{text: T("menu_profile_new"), icon: "\uE77B", popup: true})
 
-	if zone == zoneTab || zone == zoneTabClose {
-		appendItem(menu, win.MF_STRING, idCloseTab, &menuItem{text: T("menu_close_tab"), icon: "\uE711"})
+	if onTab {
+		appendItem(menu, win.MF_STRING, idCloseTab, &menuItem{text: T("menu_close_tab"), hint: "Ctrl+W", icon: "\uE711"})
 	}
 	if (zone == zoneTab || zone == zoneTabClose) && app.tabs.tabs[tabIdx].kind != kindSettings {
 		switchMenu := newMenu()
@@ -195,9 +278,9 @@ func showContextMenu(hwnd win.HWND, x, y int32) {
 	}
 	appendSeparator(menu)
 
-	appendItem(menu, win.MF_STRING, idSettings, &menuItem{text: T("menu_settings"), icon: "\uE713"})
+	appendItem(menu, win.MF_STRING, idSettings, &menuItem{text: T("menu_settings"), hint: "Ctrl+,", icon: "\uE713"})
 	appendItem(menu, win.MF_STRING, idStartPage, &menuItem{text: T("menu_start"), icon: "\uE80F"})
-	appendItem(menu, win.MF_STRING, idZoomReset, &menuItem{text: T("menu_zoom_reset")})
+	appendItem(menu, win.MF_STRING, idZoomReset, &menuItem{text: T("menu_zoom_reset"), hint: "Ctrl+0"})
 	for _, mm := range menus {
 		setMenuBackground(mm, brush)
 	}
@@ -205,8 +288,14 @@ func showContextMenu(hwnd win.HWND, x, y int32) {
 	pt := win.POINT{X: x, Y: y}
 	win.ClientToScreen(hwnd, &pt)
 	win.SetForegroundWindow(hwnd)
+	setTooltip("")
+	if onTab {
+		app.menuTab = menuTab
+		repaintBar()
+	}
 	cmd := win.TrackPopupMenu(menu, win.TPM_RETURNCMD|win.TPM_RIGHTBUTTON, pt.X, pt.Y, 0, hwnd, nil)
 	win.PostMessage(hwnd, win.WM_NULL, 0, 0)
+	app.menuTab = nil
 
 	app.hovered, app.hoverTab = zoneNone, -1
 	invalidateBar()

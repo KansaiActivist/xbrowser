@@ -418,6 +418,7 @@ input[type=range] { flex:1; accent-color:var(--accent); }
       var on = x.enabled && !x.missing && !x.changed;
       p.appendChild(toggleRow(x.name, hint, on, function (v) { act('ext_toggle', x.path, v ? 'on' : 'off'); }));
       var buttons = [];
+      buttons.push(button(t(x.hidden ? 'ext_bar_show' : 'ext_bar_hide'), '', function () { act('ext_bar', x.path, x.hidden ? 'on' : 'off'); }));
       if (x.hasPopup) buttons.push(button(t('ext_popup'), '', function () { act('ext_open', x.path, 'popup'); }));
       if (x.hasOptions) buttons.push(button(t('ext_options'), '', function () { act('ext_open', x.path, 'options'); }));
       buttons.push(button(t('ext_remove') + ': ' + x.name, '', function () { act('ext_remove', x.path); }));

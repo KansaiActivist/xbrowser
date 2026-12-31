@@ -206,13 +206,16 @@ func finishStoreInstall(r storeResult) {
 	if !ok {
 		return
 	}
+	hidden := false
 	kept := cfg.Extensions[:0]
 	for _, e := range cfg.Extensions {
 		if e.ID != r.id && !strings.EqualFold(e.Path, dir) {
 			kept = append(kept, e)
+		} else if !e.Removed {
+			hidden = e.Hidden
 		}
 	}
-	cfg.Extensions = append(kept, ExtEntry{Path: dir, ID: r.id, Name: m.Name, Hash: hash, Enabled: true})
+	cfg.Extensions = append(kept, ExtEntry{Path: dir, ID: r.id, Name: m.Name, Hash: hash, Enabled: true, Hidden: hidden})
 	saveConfig()
 	reinstallFor[dir] = map[string]bool{}
 	syncAllExtensions()

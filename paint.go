@@ -193,6 +193,7 @@ func paintChrome(hwnd win.HWND) {
 	p.drawNav()
 	p.drawAddress()
 	p.drawTabs()
+	p.fill(win.RECT{Left: app.newTabBtnRect().Left, Top: tabsTop, Right: w, Bottom: tabsTop + titleBarH}, palette.bar)
 	p.drawNewTab()
 	p.drawZoom()
 	p.drawTheme()
@@ -283,32 +284,60 @@ func (p *painter) drawTabs() {
 		} else if hovered {
 			bg = palette.tabHover
 		}
-		if bg != palette.bar {
+		if tab == app.menuTab {
+			p.round(vr, palette.radius, rgb(0x1D, 0x9B, 0xF0))
+			p.round(inset(vr, sc(2), sc(2)), palette.radius, bg)
+		} else if bg != palette.bar {
 			p.round(vr, palette.radius, bg)
 		}
 
+		width := slot.Right - slot.Left
+		hasClose := app.tabHasClose(i, slot)
 		title := tab.title
 		if title == "" {
 			title = "X"
 		}
 		cr := tabCloseRect(slot)
 		textLeft := vr.Left + sc(14)
+		if width < sc(84) {
+			textLeft = vr.Left + sc(8)
+		}
 		if dot, ok := profileColor(tab.profile); ok {
 			d := sc(8)
 			dotTop := vr.Top + (vr.Bottom-vr.Top-d)/2
-			p.round(win.RECT{Left: vr.Left + sc(10), Top: dotTop, Right: vr.Left + sc(10) + d, Bottom: dotTop + d}, d/2, dot)
-			textLeft = vr.Left + sc(26)
+			dotLeft := textLeft - sc(4)
+			if width < sc(60) {
+				dotLeft = vr.Left + sc(3)
+				dotTop = vr.Bottom - d - sc(2)
+			} else {
+				textLeft = dotLeft + d + sc(8)
+			}
+			p.round(win.RECT{Left: dotLeft, Top: dotTop, Right: dotLeft + d, Bottom: dotTop + d}, d/2, dot)
 		}
-		textRight := cr.Left - 4
-		if tab.badge > 0 {
+		textRight := vr.Right - sc(6)
+		if hasClose {
+			textRight = cr.Left - 4
+		}
+		if tab.badge > 0 && width >= sc(120) {
 			bw := badgeWidth(tab.badge)
 			bh := sc(18)
 			bt := vr.Top + (vr.Bottom-vr.Top-bh)/2
-			p.badge(win.RECT{Left: cr.Left - 4 - bw, Top: bt, Right: cr.Left - 4, Bottom: bt + bh}, tab.badge)
-			textRight = cr.Left - 4 - bw - 4
+			p.badge(win.RECT{Left: textRight - bw, Top: bt, Right: textRight, Bottom: bt + bh}, tab.badge)
+			textRight -= bw + 4
+		} else if tab.badge > 0 {
+			d := sc(8)
+			p.round(win.RECT{Left: vr.Right - d - sc(2), Top: vr.Top + sc(2), Right: vr.Right - sc(2), Bottom: vr.Top + sc(2) + d}, d/2, rgb(0xF4, 0x21, 0x2E))
 		}
 		tr := win.RECT{Left: textLeft, Top: vr.Top, Right: textRight, Bottom: vr.Bottom}
-		p.text(tr, title, txt, font, win.DT_LEFT|win.DT_END_ELLIPSIS)
+		if tr.Right-tr.Left >= sc(12) {
+			p.text(tr, title, txt, font, win.DT_LEFT|win.DT_END_ELLIPSIS|win.DT_NOPREFIX)
+		}
+		if active {
+			p.round(win.RECT{Left: vr.Left + sc(10), Top: vr.Bottom - sc(3), Right: vr.Right - sc(10), Bottom: vr.Bottom}, sc(1), rgb(0x1D, 0x9B, 0xF0))
+		}
+		if !hasClose {
+			continue
+		}
 
 		if app.hovered == zoneTabClose && app.hoverTab == i {
 			p.round(cr, (cr.Bottom-cr.Top)/2, palette.buttonHover)

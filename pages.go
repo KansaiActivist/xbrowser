@@ -46,6 +46,10 @@ const (
 	actReap          = 9
 	actStoreDone     = 10
 	actExtOpen       = 11
+	actCloseTab      = 12
+	actCycleTab      = 13
+	actSelectTab     = 14
+	actReload        = 15
 )
 
 var pendingProfile string
@@ -496,6 +500,9 @@ func handleSettingsAction(tab *Tab, data string) {
 		return
 	case "ext_toggle":
 		setExtensionEnabled(name, p.Value == "on")
+		app.tabs.pushStateAll()
+	case "ext_bar":
+		setExtensionHidden(name, p.Value != "on")
 		app.tabs.pushStateAll()
 	case "ext_remove":
 		removeExtension(name)

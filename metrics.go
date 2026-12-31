@@ -15,7 +15,7 @@ var (
 	titleBarH, toolbarH, chromeH   int32
 	tabsTop, toolbarTop            int32
 	themeBtnW, navBtnW, newTabBtnW int32
-	tabMinW, tabMaxW, tabGap       int32
+	tabMaxW, tabGap                int32
 	winBtnW, zoomBtnW, zoomLabelW  int32
 	zoomClusterW, settingsBtnW     int32
 )
@@ -42,7 +42,7 @@ func applyBarMetrics() {
 	titleBarH, toolbarH = sc(46), sc(44)
 	chromeH = titleBarH + toolbarH
 	themeBtnW, navBtnW, newTabBtnW = sc(38), sc(38), sc(38)
-	tabMinW, tabMaxW, tabGap = sc(96), sc(240), sc(4)
+	tabMaxW, tabGap = sc(240), sc(4)
 	winBtnW, zoomBtnW, zoomLabelW = sc(48), sc(30), sc(56)
 	zoomClusterW = zoomBtnW*2 + zoomLabelW
 	settingsBtnW = sc(38)

@@ -114,6 +114,8 @@ var STR = {
   ext_popup:       ['ポップアップ', 'Popup', '弹出窗口', '팝업'],
   ext_options:     ['設定', 'Options', '选项', '옵션'],
   ext_remove:      ['削除', 'Remove', '删除', '삭제'],
+  ext_bar_show:    ['ツールバーに表示する', 'Show in toolbar', '在工具栏中显示', '도구 모음에 표시'],
+  ext_bar_hide:    ['ツールバーに表示しない', 'Hide from toolbar', '从工具栏中隐藏', '도구 모음에서 숨기기'],
   ext_missing:     ['フォルダーまたは manifest.json が見つかりません。', 'Folder or manifest.json not found.', '找不到文件夹或 manifest.json。', '폴더 또는 manifest.json을 찾을 수 없습니다.'],
   ext_changed:     ['内容が変更されたため停止しました。追加し直してください。', 'Stopped because it changed. Add it again.', '内容已更改,已停用。请重新添加。', '내용이 변경되어 중지했습니다. 다시 추가하세요.'],
   ext_failed:      ['読み込めませんでした。WebView2 ランタイムの更新が必要な場合があります。', 'Could not load it. The WebView2 runtime may need an update.', '无法加载。可能需要更新 WebView2 运行时。', '불러오지 못했습니다. WebView2 런타임 업데이트가 필요할 수 있습니다.'],

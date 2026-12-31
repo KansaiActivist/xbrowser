@@ -53,6 +53,7 @@ type ChromeWindow struct {
 	dragIdx  int
 	dragX0   int32
 	dragging bool
+	menuTab  *Tab
 
 	pressZone hitZone
 	pressIdx  int
@@ -64,6 +65,7 @@ func initChromeWindow(hwnd win.HWND) {
 	app = &ChromeWindow{hwnd: hwnd, hoverTab: -1, dragIdx: -1, pressIdx: -1}
 	createAddressBar(hwnd)
 	app.tabs = newTabManager(hwnd)
+	createTooltip(hwnd)
 
 	refreshExtensionUI()
 	app.layout()
@@ -113,8 +115,8 @@ func (c *ChromeWindow) tabRects() []win.RECT {
 	if avail/n < tabMaxW {
 		tw = avail / n
 	}
-	if tw < tabMinW {
-		tw = tabMinW
+	if tw < sc(34) {
+		tw = sc(34)
 	}
 
 	rects := make([]win.RECT, n)
@@ -131,6 +133,9 @@ func (c *ChromeWindow) newTabBtnRect() win.RECT {
 	x := sc(8)
 	if len(rects) > 0 {
 		x = rects[len(rects)-1].Right + tabGap
+	}
+	if limit := c.clientWidth() - winBtnW*3 - newTabBtnW - sc(4); x > limit {
+		x = limit
 	}
 	return win.RECT{Left: x, Top: tabsTop, Right: x + newTabBtnW, Bottom: tabsTop + titleBarH}
 }
@@ -166,11 +171,19 @@ func tabVisualRect(slot win.RECT) win.RECT {
 	return win.RECT{Left: slot.Left, Top: slot.Top + sc(8), Right: slot.Right, Bottom: slot.Bottom - sc(4)}
 }
 
+func (c *ChromeWindow) tabHasClose(i int, slot win.RECT) bool {
+	return i == c.tabs.active || slot.Right-slot.Left >= sc(84)
+}
+
 func tabCloseRect(slot win.RECT) win.RECT {
 	vr := tabVisualRect(slot)
 	sz := sc(24)
 	top := vr.Top + (vr.Bottom-vr.Top-sz)/2
-	return win.RECT{Left: vr.Right - 8 - sz, Top: top, Right: vr.Right - 8, Bottom: top + sz}
+	pad := sc(8)
+	if w := vr.Right - vr.Left; w < sz+pad*2 {
+		pad = (w - sz) / 2
+	}
+	return win.RECT{Left: vr.Right - pad - sz, Top: top, Right: vr.Right - pad, Bottom: top + sz}
 }
 
 func (c *ChromeWindow) clientWidth() int32 {
@@ -208,6 +221,9 @@ func (c *ChromeWindow) addressRect() win.RECT {
 	right := c.extAreaLeft() - sc(8)
 	if right < left+sc(120) {
 		right = left + sc(120)
+	}
+	if limit := c.extAreaLeft() - sc(4); right > limit {
+		right = limit
 	}
 	return win.RECT{Left: left, Top: toolbarTop + sc(6), Right: right, Bottom: toolbarTop + toolbarH - sc(6)}
 }
@@ -283,7 +299,7 @@ func (c *ChromeWindow) hitTest(x, y int32) (hitZone, int) {
 	}
 	for i, r := range c.tabRects() {
 		if ptInRect(r, x, y) {
-			if ptInRect(tabCloseRect(r), x, y) {
+			if c.tabHasClose(i, r) && ptInRect(tabCloseRect(r), x, y) {
 				return zoneTabClose, i
 			}
 			return zoneTab, i
@@ -399,6 +415,30 @@ func wndProcInner(hwnd win.HWND, msg uint32, wParam, lParam uintptr) uintptr {
 	case wmAppAction:
 
 		switch wParam {
+		case actReap:
+			reapTabs()
+			return 0
+		case actTranslateDone:
+			deliverTranslations()
+			return 0
+		case actExtOpen:
+			openQueuedExtPages()
+			return 0
+		case actStoreDone:
+			deliverStoreResult()
+			return 0
+		case actReload:
+			app.reloadActive()
+			return 0
+		case actCloseTab:
+			app.tabs.Close(app.tabs.active)
+			if len(app.tabs.tabs) == 0 {
+				return 0
+			}
+		case actCycleTab:
+			app.cycleTab(int(int32(lParam)))
+		case actSelectTab:
+			app.selectTab(int(lParam))
 		case actOpenSettings:
 			app.tabs.OpenSettings()
 		case actOpenProfile:
@@ -415,14 +455,6 @@ func wndProcInner(hwnd win.HWND, msg uint32, wParam, lParam uintptr) uintptr {
 			}
 		case actOpenTabs:
 			openPendingTabs()
-		case actTranslateDone:
-			deliverTranslations()
-		case actExtOpen:
-			openQueuedExtPages()
-		case actStoreDone:
-			deliverStoreResult()
-		case actReap:
-			reapTabs()
 		}
 		app.layout()
 		return 0
@@ -454,7 +486,15 @@ func wndProcInner(hwnd win.HWND, msg uint32, wParam, lParam uintptr) uintptr {
 		app.layout()
 		return 0
 
-	case win.WM_MOVE, win.WM_SHOWWINDOW:
+	case win.WM_MOVE:
+		if app.tabs != nil {
+			if t := app.tabs.Active(); t.ready {
+				_ = t.chromium.NotifyParentWindowPositionChanged()
+			}
+		}
+		return win.DefWindowProc(hwnd, msg, wParam, lParam)
+
+	case win.WM_SHOWWINDOW:
 		if app.tabs != nil {
 			app.tabs.Refresh()
 		}
@@ -464,21 +504,24 @@ func wndProcInner(hwnd win.HWND, msg uint32, wParam, lParam uintptr) uintptr {
 		paintChrome(hwnd)
 		return 0
 
-	case win.WM_LBUTTONDOWN:
+	case win.WM_LBUTTONDOWN, win.WM_LBUTTONDBLCLK:
 		x := int32(int16(lParam & 0xffff))
 		y := int32(int16((lParam >> 16) & 0xffff))
 		zone, idx := app.hitTest(x, y)
+		setTooltip("")
+		if msg == win.WM_LBUTTONDBLCLK && zone == zoneNone {
+			if y >= tabsTop && y < tabsTop+titleBarH {
+				app.toggleMaximize()
+			}
+			return 0
+		}
 		switch zone {
 		case zoneBack:
 			app.tabs.Active().Eval("history.back()")
 		case zoneForward:
 			app.tabs.Active().Eval("history.forward()")
 		case zoneReload:
-			if t := app.tabs.Active(); t.kind == kindOffline {
-				t.retryOffline()
-			} else {
-				t.Eval("location.reload()")
-			}
+			app.reloadActive()
 		case zoneNewTab:
 			app.tabs.AddTab(newTabURL(), app.tabs.Active().profile)
 			app.layout()
@@ -559,12 +602,14 @@ func wndProcInner(hwnd win.HWND, msg uint32, wParam, lParam uintptr) uintptr {
 	case win.WM_SETTINGCHANGE:
 		systemThemeChanged()
 
-	case win.WM_LBUTTONDBLCLK:
+	case win.WM_MBUTTONUP:
 		x := int32(int16(lParam & 0xffff))
 		y := int32(int16((lParam >> 16) & 0xffff))
-		zone, _ := app.hitTest(x, y)
-		if zone == zoneNone && y < titleBarH {
-			app.toggleMaximize()
+		if zone, idx := app.hitTest(x, y); zone == zoneTab || zone == zoneTabClose {
+			app.tabs.Close(idx)
+			if len(app.tabs.tabs) > 0 {
+				app.layout()
+			}
 		}
 		return 0
 
@@ -592,6 +637,7 @@ func wndProcInner(hwnd win.HWND, msg uint32, wParam, lParam uintptr) uintptr {
 			app.hovered = zone
 			app.hoverTab = idx
 			invalidateBar()
+			setTooltip(tooltipText(zone, idx))
 		}
 		if !app.tracking {
 			app.tracking = true
@@ -608,7 +654,8 @@ func wndProcInner(hwnd win.HWND, msg uint32, wParam, lParam uintptr) uintptr {
 		app.tracking = false
 		app.hovered = zoneNone
 		app.hoverTab = -1
-		win.InvalidateRect(hwnd, nil, false)
+		setTooltip("")
+		invalidateBar()
 		return 0
 
 	case win.WM_MEASUREITEM:
@@ -651,6 +698,10 @@ func ncHitTest(hwnd win.HWND, lParam uintptr) uintptr {
 	right := x >= rc.Right-resizeGrip
 	top := y < rc.Top+resizeGrip
 	bottom := y >= rc.Bottom-resizeGrip
+
+	if isMaximized(hwnd) {
+		return uintptr(win.HTCLIENT)
+	}
 
 	switch {
 	case top && left:

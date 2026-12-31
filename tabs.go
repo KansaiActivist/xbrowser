@@ -160,35 +160,7 @@ func (m *TabManager) addTab(url string, profile string, activate bool) {
 	tab.chromium = chromium
 	chromium.AcceleratorKeyCallback = func(vk uint) bool {
 		defer guardPanic("accelerator")
-		if win.GetKeyState(win.VK_CONTROL) >= 0 {
-			return false
-		}
-		switch vk {
-		case 0xBB, 0x6B:
-			m.ZoomStep(1)
-			return true
-		case 0xBD, 0x6D:
-			m.ZoomStep(-1)
-			return true
-		case 0x30, 0x60:
-			m.ZoomReset()
-			return true
-		case 0x4C:
-			win.PostMessage(app.hwnd, wmAppAction, actFocusAddress, 0)
-			return true
-		case 0x4E:
-			win.PostMessage(app.hwnd, wmAppAction, actNewTab, 0)
-			return true
-		case 0x44:
-			if win.GetKeyState(win.VK_SHIFT) < 0 {
-				win.PostMessage(app.hwnd, wmAppAction, actToggleTheme, 0)
-				return true
-			}
-		case 0xBC:
-			win.PostMessage(app.hwnd, wmAppAction, actOpenSettings, 0)
-			return true
-		}
-		return false
+		return handleShortcut(vk)
 	}
 
 	debugLog("Embed開始 url=%s", url)

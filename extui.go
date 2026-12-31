@@ -29,6 +29,7 @@ const (
 	idExtPopup   = 1
 	idExtOptions = 2
 	idExtManage  = 3
+	idExtHide    = 4
 
 	maxExtWebs     = 3
 	extSizeTimer   = 1
@@ -37,8 +38,9 @@ const (
 )
 
 type extButton struct {
-	id, name, popup, options string
-	icon                     win.HICON
+	id, name, popup, options, path string
+	hidden                         bool
+	icon                           win.HICON
 }
 
 type extRequest struct {
@@ -54,16 +56,20 @@ type extWindow struct {
 	options       bool
 	web           bool
 	width, height int32
+	polls         int
 }
 
 var (
 	extButtons      []extButton
+	extShown        []extButton
 	extQueue        []extRequest
 	extOpen         *extWindow
 	extWebs         []*extWindow
 	extClosedID     string
 	extClosedAt     time.Time
 	extClassCreated bool
+	extConfirming   bool
+	extTrusted      = map[string]bool{}
 
 	pLoadBitmap   = gdiplusDLL.NewProc("GdipCreateBitmapFromFile")
 	pBitmapToIcon = gdiplusDLL.NewProc("GdipCreateHICONFromBitmap")
@@ -189,7 +195,13 @@ func refreshExtensionUI() {
 				continue
 			}
 			popup, options, icon := readExtUI(e.Path)
-			extButtons = append(extButtons, extButton{id: e.ID, name: e.Name, popup: popup, options: options, icon: loadExtIcon(icon)})
+			extButtons = append(extButtons, extButton{id: e.ID, name: e.Name, path: e.Path, hidden: e.Hidden, popup: popup, options: options, icon: loadExtIcon(icon)})
+		}
+	}
+	extShown = nil
+	for _, b := range extButtons {
+		if !b.hidden {
+			extShown = append(extShown, b)
 		}
 	}
 	if app != nil && app.tabs != nil {
@@ -212,8 +224,8 @@ func (c *ChromeWindow) extSlots() int {
 	}
 	room := c.zoomRect(zoneZoomOut).Left - sc(8) - (6 + navBtnW*3 + sc(4)) - sc(200)
 	n := int(room/sc(34)) - 1
-	if n > len(extButtons) {
-		n = len(extButtons)
+	if n > len(extShown) {
+		n = len(extShown)
 	}
 	if n > maxExtIcons {
 		n = maxExtIcons
@@ -244,7 +256,7 @@ func (p *painter) drawExtensions() {
 			p.icon(r, "\uEA86", palette.icon, false)
 			continue
 		}
-		b := extButtons[i]
+		b := extShown[i]
 		if b.icon == 0 {
 			letter := []rune(b.name + "?")
 			p.text(r, strings.ToUpper(string(letter[:1])), palette.icon, p.fTextBold, win.DT_CENTER)
@@ -282,10 +294,10 @@ func clickExtension(i int) {
 		showExtensionList()
 		return
 	}
-	if i < 0 || i >= len(extButtons) {
+	if i < 0 || i >= len(extShown) {
 		return
 	}
-	b := extButtons[i]
+	b := extShown[i]
 	switch {
 	case b.popup != "":
 		if b.id == extClosedID && time.Since(extClosedAt) < 300*time.Millisecond {
@@ -299,7 +311,7 @@ func clickExtension(i int) {
 	}
 }
 
-func trackExtMenu(build func(menu win.HMENU)) uintptr {
+func trackExtMenu(anchor int, build func(menu win.HMENU)) uintptr {
 	menu := win.CreatePopupMenu()
 	brush := createSolidBrush(currentMenuColors().bg)
 	menuItems = nil
@@ -310,29 +322,40 @@ func trackExtMenu(build func(menu win.HMENU)) uintptr {
 	}()
 	build(menu)
 	setMenuBackground(menu, brush)
-	var pt win.POINT
-	win.GetCursorPos(&pt)
+	r := app.extRect(anchor)
+	pt := win.POINT{X: r.Right, Y: r.Bottom + sc(4)}
+	win.ClientToScreen(app.hwnd, &pt)
+	setTooltip("")
+	app.hovered, app.hoverTab = zoneExt, anchor
+	repaintBar()
 	win.SetForegroundWindow(app.hwnd)
-	cmd := win.TrackPopupMenu(menu, win.TPM_RETURNCMD|win.TPM_RIGHTBUTTON, pt.X, pt.Y, 0, app.hwnd, nil)
+	cmd := win.TrackPopupMenu(menu, win.TPM_RETURNCMD|win.TPM_RIGHTBUTTON|win.TPM_RIGHTALIGN, pt.X, pt.Y, 0, app.hwnd, nil)
 	win.PostMessage(app.hwnd, win.WM_NULL, 0, 0)
 	app.hovered, app.hoverTab = zoneNone, -1
 	invalidateBar()
 	return uintptr(cmd)
 }
 
+func extMenuItem(b extButton, text string) *menuItem {
+	return &menuItem{text: truncateMenuText(text), icon: "\uEA86", hicon: b.icon}
+}
+
 func showExtensionMenu(i int) {
-	if i < 0 || i >= len(extButtons) || i == app.extSlots()-1 {
+	if i < 0 || i >= len(extShown) || i == app.extSlots()-1 {
 		showExtensionList()
 		return
 	}
-	b := extButtons[i]
-	cmd := trackExtMenu(func(menu win.HMENU) {
+	b := extShown[i]
+	cmd := trackExtMenu(i, func(menu win.HMENU) {
+		appendHeader(menu, b.name)
 		if b.popup != "" {
-			appendItem(menu, win.MF_STRING, idExtPopup, &menuItem{text: b.name, icon: "\uEA86"})
+			appendItem(menu, win.MF_STRING, idExtPopup, extMenuItem(b, T("menu_ext_open")))
 		}
 		if b.options != "" {
-			appendItem(menu, win.MF_STRING, idExtOptions, &menuItem{text: T("menu_ext_options", b.name), icon: "\uE713"})
+			appendItem(menu, win.MF_STRING, idExtOptions, &menuItem{text: T("menu_ext_settings"), icon: "\uE713"})
 		}
+		appendItem(menu, win.MF_STRING, idExtHide, &menuItem{text: T("menu_ext_hide"), icon: "\uE77A"})
+		appendSeparator(menu)
 		appendItem(menu, win.MF_STRING, idExtManage, &menuItem{text: T("menu_ext_manage"), icon: "\uE90F"})
 	})
 	switch cmd {
@@ -340,6 +363,9 @@ func showExtensionMenu(i int) {
 		requestExtPage(b.id, false)
 	case idExtOptions:
 		requestExtPage(b.id, true)
+	case idExtHide:
+		setExtensionHidden(b.path, true)
+		app.tabs.pushStateAll()
 	case idExtManage:
 		app.tabs.OpenSettings()
 		app.layout()
@@ -348,18 +374,33 @@ func showExtensionMenu(i int) {
 
 func showExtensionList() {
 	list := append([]extButton{}, extButtons...)
-	cmd := trackExtMenu(func(menu win.HMENU) {
+	cmd := trackExtMenu(app.extSlots()-1, func(menu win.HMENU) {
+		appendHeader(menu, T("tip_extensions"))
 		for i, b := range list {
 			if b.popup != "" {
-				appendItem(menu, win.MF_STRING, uintptr(100+i*2), &menuItem{text: b.name, icon: "\uEA86"})
+				appendItem(menu, win.MF_STRING, uintptr(100+i*2), extMenuItem(b, b.name))
 			}
 			if b.options != "" {
-				appendItem(menu, win.MF_STRING, uintptr(101+i*2), &menuItem{text: T("menu_ext_options", b.name), icon: "\uE713"})
+				appendItem(menu, win.MF_STRING, uintptr(101+i*2), &menuItem{text: truncateMenuText(T("menu_ext_options", b.name)), icon: "\uE713"})
 			}
 		}
+		if len(list) > 0 {
+			appendSeparator(menu)
+			appendHeader(menu, T("menu_ext_toolbar"))
+		}
+		for i, b := range list {
+			it := extMenuItem(b, b.name)
+			it.toggle, it.checked = true, !b.hidden
+			appendItem(menu, win.MF_STRING, uintptr(200+i), it)
+		}
+		appendSeparator(menu)
 		appendItem(menu, win.MF_STRING, idExtManage, &menuItem{text: T("menu_ext_manage"), icon: "\uE90F"})
 	})
-	if cmd == idExtManage {
+	if cmd >= 200 && int(cmd-200) < len(list) {
+		b := list[cmd-200]
+		setExtensionHidden(b.path, !b.hidden)
+		app.tabs.pushStateAll()
+	} else if cmd == idExtManage {
 		app.tabs.OpenSettings()
 		app.layout()
 	} else if cmd >= 100 && int(cmd-100)/2 < len(list) {
@@ -372,19 +413,58 @@ func requestExtWeb(id, url, profile string) {
 }
 
 func openQueuedExtPages() {
-	if len(extQueue) == 0 || app.tabs.embedding {
+	if len(extQueue) == 0 || app.tabs.embedding || extConfirming {
 		return
 	}
 	r := extQueue[0]
 	extQueue = extQueue[1:]
 	if r.url != "" {
-		openExtWeb(r)
+		if confirmExtLink(r) {
+			openExtWeb(r)
+		}
 	} else {
 		openExtWindow(r)
 	}
 	if len(extQueue) > 0 {
 		win.PostMessage(app.hwnd, wmAppAction, actExtOpen, 0)
 	}
+}
+
+func confirmExtLink(r extRequest) bool {
+	u, err := url.Parse(r.url)
+	if err != nil {
+		return false
+	}
+	if u.Scheme != "https" {
+		return true
+	}
+	key := r.id + "\n" + strings.ToLower(u.Host)
+	if extTrusted[key] {
+		return true
+	}
+	name := r.id
+	if b := findExtButton(r.id); b != nil {
+		name = b.name
+	}
+	text, err := syscall.UTF16PtrFromString(strings.ReplaceAll(T("ext_open_confirm", name, truncateRunes(u.Host, 200)), "\x00", ""))
+	if err != nil {
+		return false
+	}
+	title, _ := syscall.UTF16PtrFromString("XBrowser")
+	extConfirming = true
+	answer := win.MessageBox(app.hwnd, text, title, win.MB_YESNOCANCEL|win.MB_ICONWARNING|win.MB_DEFBUTTON2)
+	extConfirming = false
+	if len(extQueue) > 0 {
+		win.PostMessage(app.hwnd, wmAppAction, actExtOpen, 0)
+	}
+	switch answer {
+	case win.IDYES:
+		extTrusted[key] = true
+		return true
+	case win.IDNO:
+		openExternal(r.url)
+	}
+	return false
 }
 
 func registerExtWindowClass(h win.HINSTANCE) {
@@ -589,6 +669,9 @@ func (w *extWindow) measure() {
 		}
 		width := int32(math.Min(math.Max(v[0], 200), 800)*v[2]) + 2
 		height := int32(math.Min(math.Max(v[1], 100), 600)*v[2]) + 2
+		if w.polls++; w.polls == 12 {
+			win.SetTimer(w.tab.hwnd, extSizeTimer, 1000, 0)
+		}
 		if width != w.width || height != w.height {
 			if w.width == 0 {
 				debugLog("拡張機能の画面サイズ w=%d h=%d shim=%.0f", width, height, v[4])
