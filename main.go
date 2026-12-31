@@ -94,6 +94,8 @@ func main() {
 	win.SendMessage(hwnd, win.WM_SETICON, 1, uintptr(appIconLarge))
 	win.SendMessage(hwnd, win.WM_SETICON, 0, uintptr(appIconSmall))
 
+	trayIcon = appIconSmall
+	registerTaskbarCreated()
 	initChromeWindow(hwnd)
 	app.tabs.Refresh()
 	discordApply()

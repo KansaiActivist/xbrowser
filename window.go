@@ -320,7 +320,7 @@ func (c *ChromeWindow) activate(zone hitZone, idx int) {
 	case zoneMaximize:
 		c.toggleMaximize()
 	case zoneClose:
-		win.DestroyWindow(c.hwnd)
+		c.requestClose()
 	}
 }
 
@@ -403,6 +403,10 @@ func wndProcInner(hwnd win.HWND, msg uint32, wParam, lParam uintptr) uintptr {
 
 	if app == nil || app.hwnd != hwnd {
 		return win.DefWindowProc(hwnd, msg, wParam, lParam)
+	}
+
+	if msg == taskbarCreatedMsg && trayHidden {
+		addTrayIcon()
 	}
 
 	switch msg {
@@ -670,7 +674,21 @@ func wndProcInner(hwnd win.HWND, msg uint32, wParam, lParam uintptr) uintptr {
 		}
 
 	case win.WM_CLOSE:
-		win.DestroyWindow(hwnd)
+		app.requestClose()
+		return 0
+
+	case wmShowApp:
+		app.restoreFromTray()
+		return 0
+
+	case wmTrayIcon:
+		switch lParam {
+		case win.WM_LBUTTONUP:
+			// 通知領域のコールバック内でWebView2を作ると固まるため、復帰は通常のメッセージで行う
+			win.PostMessage(hwnd, wmShowApp, 0, 0)
+		case win.WM_RBUTTONUP:
+			showTrayMenu()
+		}
 		return 0
 
 	case win.WM_TIMER:
@@ -679,6 +697,7 @@ func wndProcInner(hwnd win.HWND, msg uint32, wParam, lParam uintptr) uintptr {
 		}
 		return 0
 	case win.WM_DESTROY:
+		removeTrayIcon()
 		stopTrimTimer(hwnd)
 		discordStop()
 		win.PostQuitMessage(0)

@@ -104,6 +104,8 @@ var goStrings = map[string][4]string{
 	"tip_theme":           {"テーマを切り替える", "Switch theme", "切换主题", "테마 전환"},
 	"tip_address":         {"アドレス・検索", "Address and search", "地址和搜索", "주소 및 검색"},
 	"tip_extensions":      {"拡張機能", "Extensions", "扩展", "확장 프로그램"},
+	"tray_open":           {"XBrowserを開く", "Open XBrowser", "打开 XBrowser", "XBrowser 열기"},
+	"tray_quit":           {"終了", "Quit", "退出", "종료"},
 	"menu_ext_manage":     {"拡張機能を管理", "Manage extensions", "管理扩展", "확장 프로그램 관리"},
 	"toast_ext_bad":       {"このフォルダーの manifest.json を読み込めません", "Could not read manifest.json in this folder", "无法读取此文件夹中的 manifest.json", "이 폴더의 manifest.json을 읽을 수 없습니다"},
 	"toast_ext_limit":     {"これ以上追加できません", "No more extensions can be added", "无法添加更多扩展", "더 이상 추가할 수 없습니다"},

@@ -114,7 +114,7 @@ func queueTab(p pendingTab) {
 }
 
 func openPendingTabs() {
-	if !appReady || app.tabs.embedding {
+	if !appReady || app.tabs.embedding || trayHidden {
 		return
 	}
 	list := pendingTabs
@@ -131,6 +131,10 @@ func openPendingTabs() {
 }
 
 func bringToFront(hwnd win.HWND) {
+	if !win.IsWindowVisible(hwnd) {
+		win.PostMessage(hwnd, wmShowApp, 0, 0)
+		return
+	}
 	if win.IsIconic(hwnd) {
 		win.ShowWindow(hwnd, win.SW_RESTORE)
 	}

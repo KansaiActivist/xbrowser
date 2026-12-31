@@ -117,6 +117,7 @@ func settingsState() map[string]any {
 		"startPage":     cfg.StartPage,
 		"notifications": cfg.Notifications,
 		"suspendTabs":   cfg.SuspendTabs,
+		"tray":          cfg.Tray,
 		"discordRpc":    cfg.DiscordRPC,
 		"discordTitle":  cfg.DiscordShowTitle,
 		"discordId":     cfg.DiscordClientID,
@@ -298,6 +299,11 @@ func handleSettingsSet(tab *Tab, data string) {
 			if !cfg.SuspendTabs {
 				app.tabs.resumeAll()
 			}
+		}
+	case "tray":
+		if str == "on" || str == "off" {
+			cfg.Tray = str == "on"
+			saveConfig()
 		}
 	case "discordRpc":
 		if str == "on" || str == "off" {

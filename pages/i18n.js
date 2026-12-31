@@ -28,6 +28,8 @@ var STR = {
   opt_simple:      ['スタートページ(簡易)', 'Start page (simple)', '起始页(简易)', '시작 페이지(간단)'],
   opt_simple_hint: ['ショートカットと検索だけのシンプルな画面を開きます。', 'A simple screen with just shortcuts and search.', '仅包含快捷方式和搜索的简洁画面。', '바로가기와 검색만 있는 간단한 화면을 엽니다.'],
   notif_title:     ['通知', 'Notifications', '通知', '알림'],
+  tray_label:      ['閉じても常駐する', 'Keep running when closed', '关闭后继续驻留', '닫아도 상주'],
+  tray_hint:       ['閉じるとタブを一時停止して通知領域に残ります。Discordの表示は続きます。アイコンを押すと戻ります。', 'Closing pauses the tabs and leaves an icon in the notification area. Discord presence continues. Click the icon to return.', '关闭时暂停标签页并驻留在通知区域。Discord 状态会继续显示。点击图标即可返回。', '닫으면 탭을 일시 중지하고 알림 영역에 남습니다. Discord 표시는 계속됩니다. 아이콘을 누르면 돌아옵니다.'],
   susp_label:      ['非表示のタブを一時停止(実験的)', 'Suspend hidden tabs (experimental)', '暂停后台标签页(实验性)', '숨겨진 탭 일시 중지(실험적)'],
   susp_hint:       ['3分以上見ていないタブを一時停止してメモリを節約します。不安定な場合はオフにしてください。', 'Suspends tabs you have not viewed for 3+ minutes to save memory. Turn off if you see instability.', '暂停超过3分钟未查看的标签页以节省内存。如不稳定请关闭。', '3분 넘게 보지 않은 탭을 일시 중지해 메모리를 절약합니다. 불안정하면 끄세요.'],
   dc_title:        ['Discord', 'Discord', 'Discord', 'Discord'],

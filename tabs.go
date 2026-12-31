@@ -55,9 +55,21 @@ type Tab struct {
 }
 
 func (t *Tab) Eval(js string) {
-	if t.chromium != nil {
+	if t.chromium != nil && !t.closed {
 		t.chromium.Eval(js)
 	}
+}
+
+var (
+	liveViews []*edge.Chromium
+	deadHooks []*comObject
+)
+
+// WebView2はClose後もハンドラーを参照することがあるため、GCで回収されないように保持し続ける
+func newChromium() *edge.Chromium {
+	c := edge.NewChromium()
+	liveViews = append(liveViews, c)
+	return c
 }
 
 type TabManager struct {
@@ -137,7 +149,7 @@ func (m *TabManager) addTab(url string, profile string, activate bool) {
 	)
 
 	tab := &Tab{hwnd: child, url: url, title: T("title_new"), profile: profile, kind: kindOfURL(url)}
-	chromium := edge.NewChromium()
+	chromium := newChromium()
 	chromium.DataPath = profileDataDir(profile)
 	chromium.EnableExtensions = extensionsActive
 	debugLog("プロファイル=%s dataDir=%s", profileLabel(profile), chromium.DataPath)
@@ -202,11 +214,13 @@ func (m *TabManager) addTab(url string, profile string, activate bool) {
 		_ = settings.PutAreDevToolsEnabled(false)
 
 		_ = settings.PutIsZoomControlEnabled(false)
+		comCall(uintptr(unsafe.Pointer(settings)), 2)
 	}
 
 	if controller := chromium.GetController(); controller != nil {
 		if c2 := controller.GetICoreWebView2Controller2(); c2 != nil {
 			_ = c2.PutDefaultBackgroundColor(edge.COREWEBVIEW2_COLOR{A: 255, R: 255, G: 255, B: 255})
+			comCall(uintptr(unsafe.Pointer(c2)), 2)
 		}
 	}
 
@@ -315,7 +329,7 @@ func (m *TabManager) switchTo(i int) {
 }
 
 func (m *TabManager) Refresh() {
-	if m.active < 0 || m.active >= len(m.tabs) {
+	if trayHidden || m.active < 0 || m.active >= len(m.tabs) {
 		return
 	}
 	t := m.tabs[m.active]
@@ -402,7 +416,8 @@ func (m *TabManager) Close(i int) {
 	m.removeAt(i)
 
 	if len(m.tabs) == 0 {
-		win.DestroyWindow(m.parent)
+		m.active = -1
+		app.requestClose()
 		return
 	}
 	if i < m.active {

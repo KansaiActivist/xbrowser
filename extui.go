@@ -781,7 +781,7 @@ func createExtView(w *extWindow, profile, title string, style, exStyle uint32, w
 	placeExtWindow(hwnd, w.web || w.options, width, height)
 	win.ShowWindow(hwnd, win.SW_SHOW)
 
-	chromium := edge.NewChromium()
+	chromium := newChromium()
 	chromium.DataPath = dataDir
 	chromium.EnableExtensions = true
 	chromium.SharedEnv = envCache[dataDir]

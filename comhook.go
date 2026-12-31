@@ -109,7 +109,7 @@ func comRemoveHook(wv uintptr, h comHook) {
 	}
 	comCall(wv, h.removeSlot, uintptr(h.token))
 	if o := comObjects[h.object]; o != nil {
-		o.pin.Unpin()
+		deadHooks = append(deadHooks, o)
 	}
 	delete(comObjects, h.object)
 }

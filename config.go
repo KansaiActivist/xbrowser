@@ -33,6 +33,7 @@ type Config struct {
 	Theme            Theme             `json:"theme"`
 	Notifications    string            `json:"notifications"`
 	SuspendTabs      bool              `json:"suspendTabs"`
+	Tray             bool              `json:"tray"`
 	EnableExtensions bool              `json:"enableExtensions"`
 	Extensions       []ExtEntry        `json:"extensions"`
 	DiscordRPC       bool              `json:"discordRpc"`
@@ -136,6 +137,7 @@ func loadConfig() {
 				cfg.Theme.TabRadius = 0
 			}
 			cfg.SuspendTabs = c.SuspendTabs
+			cfg.Tray = c.Tray
 			cfg.DiscordRPC = c.DiscordRPC
 			cfg.EnableExtensions = c.EnableExtensions
 			for _, e := range c.Extensions {
